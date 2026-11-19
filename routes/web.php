@@ -16,7 +16,21 @@ use App\Http\Controllers\VisitorController;
 use App\Http\Controllers\GpsController;
 use App\Http\Controllers\ContributionController;
 use App\Http\Controllers\SummaryTundaController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\UserManagementController;
+use App\Http\Controllers\LoginLogController;
 use App\Models\Lhgk;
+
+// Landing page / Login
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+    Route::post('/login', [AuthController::class, 'login'])->name('login.attempt');
+});
+Route::post('/logout', [AuthController::class, 'logout'])->name('logout')->middleware('auth');
+
+// Fitur landing page & login DINONAKTIFKAN SEMENTARA.
+// Untuk mengaktifkan kembali: bungkus semua route di bawah ini dengan
+// Route::middleware(['auth', 'role.access'])->group(function () { ... });
 
 Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 Route::get('/dashboard-operasional', [DashboardController::class, 'operasional'])->name('dashboard.operasional');
@@ -57,6 +71,16 @@ Route::get('/export-contribution', [ContributionController::class, 'export'])->n
 // Summary Tunda
 Route::get('/summary-tunda', [SummaryTundaController::class, 'index'])->name('summary.tunda');
 Route::get('/export-summary-tunda', [SummaryTundaController::class, 'export'])->name('export.summary.tunda');
+
+// User Management & Login Log (Super Admin only)
+Route::get('/admin/users', [UserManagementController::class, 'index'])->name('admin.users.index');
+Route::get('/admin/users/create', [UserManagementController::class, 'create'])->name('admin.users.create');
+Route::post('/admin/users', [UserManagementController::class, 'store'])->name('admin.users.store');
+Route::get('/admin/users/{user}/edit', [UserManagementController::class, 'edit'])->name('admin.users.edit');
+Route::put('/admin/users/{user}', [UserManagementController::class, 'update'])->name('admin.users.update');
+Route::delete('/admin/users/{user}', [UserManagementController::class, 'destroy'])->name('admin.users.destroy');
+Route::get('/admin/login-logs', [LoginLogController::class, 'index'])->name('admin.login.logs');
+
 // Pendapatan SAP
 Route::get('/pendapatan-sap', [NotaController::class, 'pendapatanSap'])->name('pendapatan.sap');
 

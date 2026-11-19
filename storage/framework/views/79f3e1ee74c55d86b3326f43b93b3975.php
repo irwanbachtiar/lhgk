@@ -50,10 +50,17 @@
     <nav class="navbar navbar-dark mb-4">
         <div class="container-fluid">
             <span class="navbar-brand mb-0 h1"><i class="bi bi-geo-fill"></i> GPS Posisi Kapal</span>
-            <div>
+            <div class="d-flex align-items-center flex-wrap gap-2">
                 <a href="<?php echo e(route('dashboard')); ?>" class="btn btn-light btn-sm">
                     <i class="bi bi-graph-up-arrow"></i> Dashboard LHGK
                 </a>
+                <a href="<?php echo e(route('contribution')); ?>" class="btn btn-light btn-sm">
+                    <i class="bi bi-ship"></i> Ship Contribution
+                </a>
+                <a href="<?php echo e(route('summary.tunda')); ?>" class="btn btn-light btn-sm">
+                    <i class="bi bi-life-preserver"></i> Summary Tunda
+                </a>
+                <?php echo $__env->make('partials.user-menu-inline', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
             </div>
         </div>
     </nav>

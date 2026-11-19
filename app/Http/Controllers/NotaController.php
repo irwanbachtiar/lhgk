@@ -121,14 +121,43 @@ class NotaController extends Controller
         ];
     }
 
+    // Users with role reg1-4 may only ever see their own wilayah's branches and
+    // can never fall back to "all" (which would leak every other region's data).
+    private function resolveSelectedBranch(Request $request, $default = 'all')
+    {
+        $selectedBranch = $request->get('cabang', $default);
+
+        $user = $request->user();
+        if ($user && $user->isRegional()) {
+            $allowed = $user->allowedBranches() ?? [];
+            if ($selectedBranch === null || $selectedBranch === 'all' || ! in_array($selectedBranch, $allowed, true)) {
+                $selectedBranch = $allowed[0] ?? 'all';
+            }
+        }
+
+        return $selectedBranch;
+    }
+
+    private function restrictRegionalGroups(Request $request, array $regionalGroups): array
+    {
+        $user = $request->user();
+        if ($user && $user->isRegional()) {
+            $wilayah = $user->wilayah();
+
+            return isset($regionalGroups[$wilayah]) ? [$wilayah => $regionalGroups[$wilayah]] : [];
+        }
+
+        return $regionalGroups;
+    }
+
     public function index(Request $request)
     {
         // Get selected period and branch
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         // Get regional groups
-        $regionalGroups = $this->getRegionalGroups();
+        $regionalGroups = $this->restrictRegionalGroups($request, $this->getRegionalGroups());
 
         // Get available periods (extract from INVOICE_DATE MM-YYYY format)
         try {
@@ -880,7 +909,7 @@ class NotaController extends Controller
     public function getNotaBatalData(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         // Query pandu_prod
         $panduQuery = DB::connection('dashboard_phinnisi')
@@ -975,7 +1004,7 @@ class NotaController extends Controller
     public function exportNotaBatal(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         // Query pandu_prod
         $panduQuery = DB::connection('dashboard_phinnisi')
@@ -1223,7 +1252,7 @@ class NotaController extends Controller
     public function exportPemanduanLokasiSummary(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         try {
             $data = $this->pemanduanLokasiSummaryQuery($selectedPeriode, $selectedBranch)->get();
@@ -1269,7 +1298,7 @@ class NotaController extends Controller
     public function exportTundaLokasiSummary(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         try {
             $data = $this->pemanduanLokasiSummaryQuery($selectedPeriode, $selectedBranch, 'tunda_prod')->get();
@@ -1315,7 +1344,7 @@ class NotaController extends Controller
     public function exportTopShippingAgents(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
         try {
             $data = $this->topShippingAgentsQuery($selectedPeriode, $selectedBranch, 10)->get();

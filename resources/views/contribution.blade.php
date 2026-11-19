@@ -71,16 +71,17 @@
     <nav class="navbar navbar-dark mb-4">
         <div class="container-fluid">
             <span class="navbar-brand mb-0 h1"><i class="bi bi-ship"></i> Ship Contribution Analytics</span>
-            <div>
-                <a href="{{ route('dashboard') }}" class="btn btn-light btn-sm me-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <a href="{{ route('dashboard') }}" class="btn btn-light btn-sm">
                     <i class="bi bi-graph-up-arrow"></i> Dashboard LHGK
                 </a>
-                <a href="{{ route('gps') }}" class="btn btn-light btn-sm me-2">
+                <a href="{{ route('gps') }}" class="btn btn-light btn-sm">
                     <i class="bi bi-geo-fill"></i> GPS
                 </a>
                 <a href="{{ route('summary.tunda') }}" class="btn btn-light btn-sm">
                     <i class="bi bi-life-preserver"></i> Summary Tunda
                 </a>
+                @include('partials.user-menu-inline')
             </div>
         </div>
     </nav>

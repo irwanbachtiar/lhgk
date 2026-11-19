@@ -11,12 +11,12 @@ class SummaryTundaController extends Controller
 
     public function index(Request $request)
     {
-        $periodeExpr = "DATE_FORMAT(STR_TO_DATE(BILLING_DATE, '%d-%m-%Y'), '%m-%Y')";
+        $periodeExpr = "DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, '%d-%m-%Y'), '%m-%Y')";
 
         $availableYears = DB::connection('dashboard_phinnisi')->table('tunda_prod')
-            ->whereNotNull('BILLING_DATE')
-            ->where('BILLING_DATE', '!=', '')
-            ->selectRaw('DISTINCT RIGHT(BILLING_DATE, 4) as tahun')
+            ->whereNotNull('INVOICE_DATE')
+            ->where('INVOICE_DATE', '!=', '')
+            ->selectRaw('DISTINCT RIGHT(INVOICE_DATE, 4) as tahun')
             ->orderByDesc('tahun')
             ->pluck('tahun');
 
@@ -41,11 +41,13 @@ class SummaryTundaController extends Controller
         $periodeColumns = array_map(fn ($bulan) => "{$bulan}-{$selectedTahun}", self::BULAN);
 
         // Data diambil dari tunda_prod: nama tunda dari NAMA_TUNDA, pendapatan
-        // dari REVENUE, dan bulan/tahun (periode) diturunkan dari BILLING_DATE.
+        // dari REVENUE, dan bulan/tahun (periode) diturunkan dari INVOICE_DATE
+        // (bukan BILLING_DATE) agar konsisten dengan Monitoring Nota dan cocok
+        // dengan angka pendapatan resmi per periode.
         // Grouping regional tetap diturunkan dari NAME_BRANCH (tunda_prod juga
         // tidak punya kolom REGIONAL), memakai pemetaan wilayah yang sama.
         $query = DB::connection('dashboard_phinnisi')->table('tunda_prod')
-            ->whereRaw('RIGHT(BILLING_DATE, 4) = ?', [$selectedTahun])
+            ->whereRaw('RIGHT(INVOICE_DATE, 4) = ?', [$selectedTahun])
             ->whereNotNull('NAMA_TUNDA')
             ->where('NAMA_TUNDA', '!=', '')
             ->whereNotNull('NAME_BRANCH')
@@ -114,11 +116,11 @@ class SummaryTundaController extends Controller
             return redirect()->back()->with('error', 'Pilih tahun dan wilayah yang valid terlebih dahulu');
         }
 
-        $periodeExpr = "DATE_FORMAT(STR_TO_DATE(BILLING_DATE, '%d-%m-%Y'), '%m-%Y')";
+        $periodeExpr = "DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, '%d-%m-%Y'), '%m-%Y')";
         $periodeColumns = array_map(fn ($bulan) => "{$bulan}-{$selectedTahun}", self::BULAN);
 
         $rows = DB::connection('dashboard_phinnisi')->table('tunda_prod')
-            ->whereRaw('RIGHT(BILLING_DATE, 4) = ?', [$selectedTahun])
+            ->whereRaw('RIGHT(INVOICE_DATE, 4) = ?', [$selectedTahun])
             ->whereIn('NAME_BRANCH', $regionalGroups[$wilayah])
             ->whereNotNull('NAMA_TUNDA')
             ->where('NAMA_TUNDA', '!=', '')
@@ -334,7 +336,7 @@ class SummaryTundaController extends Controller
                 'JAI AREA IV STS MUSI',
                 'JAI BAYAH',
                 'JAI LAIWUI',
-                'REGIONAL 4 NUSANTARA REGAS',
+                'JAI NUSANTARA REGAS',
                 'JAI PATIMBAN',
                 'KANCI I',
                 'KANCI II'

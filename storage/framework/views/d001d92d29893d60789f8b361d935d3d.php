@@ -113,19 +113,20 @@
     <nav class="navbar navbar-dark mb-4">
         <div class="container-fluid">
             <span class="navbar-brand mb-0 h1"><i class="bi bi-file-earmark-text"></i> Monitoring Nota Data</span>
-            <div>
-                <a href="<?php echo e(route('dashboard.operasional')); ?>" class="btn btn-light btn-sm me-2">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+                <a href="<?php echo e(route('dashboard.operasional')); ?>" class="btn btn-light btn-sm">
                     <i class="bi bi-kanban-fill"></i> Dashboard Operasional
                 </a>
-                <a href="<?php echo e(route('dashboard')); ?>" class="btn btn-light btn-sm me-2">
+                <a href="<?php echo e(route('dashboard')); ?>" class="btn btn-light btn-sm">
                     <i class="bi bi-graph-up-arrow"></i> Dashboard LHGK
                 </a>
-                <a href="<?php echo e(route('regional.revenue')); ?>" class="btn btn-light btn-sm me-2">
+                <a href="<?php echo e(route('regional.revenue')); ?>" class="btn btn-light btn-sm">
                     <i class="bi bi-geo-alt"></i> Pendapatan Wilayah
                 </a>
                 <a href="<?php echo e(route('analisis.kelelahan')); ?>" class="btn btn-light btn-sm">
                     <i class="bi bi-activity"></i> Analisis Kelelahan
                 </a>
+                <?php echo $__env->make('partials.user-menu-inline', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
             </div>
         </div>
     </nav>

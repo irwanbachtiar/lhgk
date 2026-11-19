@@ -12,9 +12,9 @@ class DashboardController extends Controller
     public function index(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
-        $selectedBranch = $request->get('cabang', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
 
-        $regionalGroups = $this->getRegionalGroups();
+        $regionalGroups = $this->restrictRegionalGroups($request, $this->getRegionalGroups());
         // initialize variables to ensure view always receives defined values
         $statistics = collect();
         $chartData = collect();
@@ -1188,6 +1188,35 @@ class DashboardController extends Controller
         ];
     }
 
+    // Users with role reg1-4 may only ever see their own wilayah's branches and
+    // can never fall back to "all" (which would leak every other region's data).
+    private function resolveSelectedBranch(Request $request, $default = 'all')
+    {
+        $selectedBranch = $request->get('cabang', $default);
+
+        $user = $request->user();
+        if ($user && $user->isRegional()) {
+            $allowed = $user->allowedBranches() ?? [];
+            if ($selectedBranch === null || $selectedBranch === 'all' || ! in_array($selectedBranch, $allowed, true)) {
+                $selectedBranch = $allowed[0] ?? 'all';
+            }
+        }
+
+        return $selectedBranch;
+    }
+
+    private function restrictRegionalGroups(Request $request, array $regionalGroups): array
+    {
+        $user = $request->user();
+        if ($user && $user->isRegional()) {
+            $wilayah = $user->wilayah();
+
+            return isset($regionalGroups[$wilayah]) ? [$wilayah => $regionalGroups[$wilayah]] : [];
+        }
+
+        return $regionalGroups;
+    }
+
     public function operasional(Request $request)
     {
         $selectedPeriode = $request->get('periode', 'all');
@@ -1656,7 +1685,7 @@ class DashboardController extends Controller
     public function exportDepartureDelay(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch = $request->get('cabang');
+        $selectedBranch = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -1884,7 +1913,7 @@ class DashboardController extends Controller
     public function exportStatusNota(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch = $request->get('cabang');
+        $selectedBranch = $this->resolveSelectedBranch($request, null);
         $filterStatusNota = $request->get('filter_status_nota', 'all');
 
         if (!$selectedPeriode || !$selectedBranch) {
@@ -1998,7 +2027,7 @@ class DashboardController extends Controller
     public function exportWaitingTime(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch = $request->get('cabang');
+        $selectedBranch = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2121,7 +2150,7 @@ class DashboardController extends Controller
     public function exportMismatch(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2221,7 +2250,7 @@ class DashboardController extends Controller
     public function exportPanduSetNotRealization(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2295,7 +2324,7 @@ class DashboardController extends Controller
     public function exportSiklusPelayanan(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2342,7 +2371,7 @@ class DashboardController extends Controller
     public function exportDeployVsRealisasi(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2422,7 +2451,7 @@ class DashboardController extends Controller
     public function exportPendapatanDermaga(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2506,7 +2535,7 @@ class DashboardController extends Controller
     public function exportNonPelayananTunda(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2573,7 +2602,7 @@ class DashboardController extends Controller
     public function exportPendapatanDermagaSummary(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2620,7 +2649,7 @@ class DashboardController extends Controller
     public function exportDurasiPemanduan0(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch = $request->get('cabang');
+        $selectedBranch = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2736,7 +2765,7 @@ class DashboardController extends Controller
     public function exportAnomali(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -2860,7 +2889,7 @@ class DashboardController extends Controller
     public function exportBackdate(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
@@ -3002,7 +3031,7 @@ class DashboardController extends Controller
     public function exportRealisasiWeb(Request $request)
     {
         $selectedPeriode = $request->get('periode');
-        $selectedBranch  = $request->get('cabang');
+        $selectedBranch  = $this->resolveSelectedBranch($request, null);
 
         if (!$selectedPeriode || !$selectedBranch) {
             return redirect()->back()->with('error', 'Pilih periode dan cabang terlebih dahulu');
