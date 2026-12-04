@@ -102,11 +102,32 @@
                     </div>
                 </div>
                 <div class="col-md-2">
-                    @if($selectedPeriode != 'all' || $selectedBranch != 'all')
+                    @if($selectedPeriode != 'all' || $selectedBranch != 'all' || $searchBuktiPandu !== '')
                         <a href="{{ route('gps') }}" class="btn btn-outline-secondary mt-4">
                             <i class="bi bi-x-circle"></i> Reset
                         </a>
                     @endif
+                </div>
+            </form>
+            <hr class="my-3">
+            <form method="GET" action="{{ route('gps') }}" class="row align-items-end g-2">
+                <div class="col-md-5">
+                    <label class="form-label"><i class="bi bi-search"></i> Cari No. Bukti Pandu:</label>
+                    <input type="text" name="search_bukti_pandu" class="form-control"
+                           value="{{ $searchBuktiPandu }}" placeholder="Masukkan No. Bukti Pandu...">
+                </div>
+                <div class="col-md-2">
+                    <button type="submit" class="btn btn-primary">
+                        <i class="bi bi-search"></i> Cari
+                    </button>
+                    @if($searchBuktiPandu !== '')
+                        <a href="{{ route('gps') }}" class="btn btn-outline-secondary" title="Hapus pencarian">
+                            <i class="bi bi-x-circle"></i>
+                        </a>
+                    @endif
+                </div>
+                <div class="col-md-5 text-muted small">
+                    Jika diisi, peta hanya menampilkan titik GPS yang cocok dengan No. Bukti Pandu ini (lintas periode &amp; cabang).
                 </div>
             </form>
         </div>
@@ -115,10 +136,26 @@
         <div class="row">
             <div class="col-12">
                 <div class="map-card">
-                    @if($selectedPeriode == 'all' || $selectedBranch == 'all')
+                    @if($searchBuktiPandu !== '')
+                        @if($pointsCount == 0)
+                            <div class="alert alert-secondary text-center mb-3">
+                                <i class="bi bi-geo-alt fs-1"></i>
+                                <h5 class="mt-3">Tidak ada data GPS untuk No. Bukti Pandu "{{ $searchBuktiPandu }}"</h5>
+                            </div>
+                        @else
+                            <div class="alert alert-success mb-3">
+                                <i class="bi bi-geo-alt-fill"></i>
+                                Menampilkan <strong>{{ number_format($pointsCount) }} titik GPS</strong>
+                                untuk pencarian No. Bukti Pandu <strong>"{{ $searchBuktiPandu }}"</strong>
+                                @if($searchTotalMatches > $searchResultLimit)
+                                    <br><small>Total cocok: {{ number_format($searchTotalMatches) }}. Hanya {{ number_format($searchResultLimit) }} teratas yang ditampilkan — perkecil/perjelas kata kunci untuk hasil yang lebih spesifik.</small>
+                                @endif
+                            </div>
+                        @endif
+                    @elseif($selectedPeriode == 'all' || $selectedBranch == 'all')
                         <div class="alert alert-info text-center mb-3">
                             <i class="bi bi-info-circle fs-1"></i>
-                            <h5 class="mt-3">Silakan pilih Cabang dan Periode untuk menampilkan titik GPS</h5>
+                            <h5 class="mt-3">Silakan pilih Cabang dan Periode, atau cari No. Bukti Pandu, untuk menampilkan titik GPS</h5>
                         </div>
                     @elseif($pointsCount == 0)
                         <div class="alert alert-secondary text-center mb-3">
@@ -286,14 +323,19 @@
                 if (isMobile) {
                     mobileMarkers.push(marker);
                 }
-                marker.bindPopup(
-                    '<strong>' + (p.nm_kapal || '-') + '</strong><br>' +
-                    'PPKB Code: ' + (p.ppkb_code || '-') + '<br>' +
-                    'Mulai Pelaksanaan: ' + (p.mulai_pelaksanaan || '-') + '<br>' +
+                let popupHtml = '<strong>' + (p.nm_kapal || '-') + '</strong><br>' +
+                    'PPKB Code: ' + (p.ppkb_code || '-') + '<br>';
+                if (p.no_bukti_pandu) {
+                    popupHtml += 'No. Bukti Pandu: ' + p.no_bukti_pandu + '<br>';
+                }
+                if (p.nm_branch) {
+                    popupHtml += 'Cabang: ' + p.nm_branch + '<br>';
+                }
+                popupHtml += 'Mulai Pelaksanaan: ' + (p.mulai_pelaksanaan || '-') + '<br>' +
                     'Pandu Dari - Ke: ' + (p.pandu_dari || '-') + ' &rarr; ' + (p.pandu_ke || '-') + '<br>' +
                     'Realisasi Via: ' + (p.realisasi_via || '-') + '<br>' +
-                    'Koordinat: ' + p.lat + ', ' + p.lng
-                );
+                    'Koordinat: ' + p.lat + ', ' + p.lng;
+                marker.bindPopup(popupHtml);
                 markers.push(marker);
             });
 

@@ -12,6 +12,7 @@ class GpsController extends Controller
         $selectedPeriode = $request->get('periode', 'all');
         $selectedBranch = $request->get('cabang', 'all');
         $showGrid = $request->boolean('show_grid');
+        $searchBuktiPandu = trim((string) $request->get('search_bukti_pandu', ''));
 
         $regionalGroups = $this->getRegionalGroups();
 
@@ -60,35 +61,45 @@ class GpsController extends Controller
 
         $points = collect();
         $pointsCount = 0;
+        $searchTotalMatches = 0;
+        $searchResultLimit = 500;
 
-        if ($selectedPeriode != 'all' && $selectedBranch != 'all') {
+        // Search by No. Bukti Pandu: menampilkan HANYA titik yang cocok di peta,
+        // lintas periode/cabang (tidak perlu pilih periode & cabang dulu).
+        // Hasil dibatasi agar peta tidak kebanjiran marker jika kata kunci terlalu umum.
+        if ($searchBuktiPandu !== '') {
+            try {
+                $searchQuery = DB::table('tabel_gps')
+                    ->whereNotNull('ONBOARD')
+                    ->where('ONBOARD', '!=', '')
+                    ->where('NO_BKT_PANDU', 'LIKE', '%' . $searchBuktiPandu . '%');
+
+                $searchTotalMatches = $searchQuery->count();
+
+                $rows = $searchQuery
+                    ->select('PPKB_CODE', 'NM_BRANCH', 'NM_KAPAL', 'PANDU_DARI', 'PANDU_KE', 'MULAI_PELAKSANAAN', 'ONBOARD', 'REALISAS_PILOT_VIA', 'NO_BKT_PANDU')
+                    ->limit($searchResultLimit)
+                    ->get();
+
+                $points = $this->mapRowsToPoints($rows, true);
+                $pointsCount = $points->count();
+            } catch (\Exception $e) {
+                \Log::error('Error searching GPS by NO_BKT_PANDU: ' . $e->getMessage());
+                $points = collect();
+                $pointsCount = 0;
+                $searchTotalMatches = 0;
+            }
+        } elseif ($selectedPeriode != 'all' && $selectedBranch != 'all') {
             try {
                 $rows = DB::table('tabel_gps')
-                    ->select('PPKB_CODE', 'NM_BRANCH', 'NM_KAPAL', 'PANDU_DARI', 'PANDU_KE', 'MULAI_PELAKSANAAN', 'ONBOARD', 'REALISAS_PILOT_VIA')
+                    ->select('PPKB_CODE', 'NM_BRANCH', 'NM_KAPAL', 'PANDU_DARI', 'PANDU_KE', 'MULAI_PELAKSANAAN', 'ONBOARD', 'REALISAS_PILOT_VIA', 'NO_BKT_PANDU')
                     ->whereNotNull('ONBOARD')
                     ->where('ONBOARD', '!=', '')
                     ->whereRaw("$periodeExpr = ?", [$selectedPeriode])
                     ->where('NM_BRANCH', $selectedBranch)
                     ->get();
 
-                $points = $rows->map(function ($row) {
-                    $coords = preg_split('/[\s,]+/', trim($this->normalizeOnboard($row->ONBOARD)));
-                    if (count($coords) < 2 || !is_numeric($coords[0]) || !is_numeric($coords[1])) {
-                        return null;
-                    }
-
-                    return [
-                        'lat' => (float) $coords[0],
-                        'lng' => (float) $coords[1],
-                        'ppkb_code' => $row->PPKB_CODE,
-                        'nm_kapal' => $row->NM_KAPAL,
-                        'pandu_dari' => $row->PANDU_DARI,
-                        'pandu_ke' => $row->PANDU_KE,
-                        'mulai_pelaksanaan' => $row->MULAI_PELAKSANAAN,
-                        'realisasi_via' => $row->REALISAS_PILOT_VIA,
-                    ];
-                })->filter()->values();
-
+                $points = $this->mapRowsToPoints($rows);
                 $pointsCount = $points->count();
             } catch (\Exception $e) {
                 \Log::error('Error getting GPS points: ' . $e->getMessage());
@@ -132,7 +143,35 @@ class GpsController extends Controller
             }
         }
 
-        return view('gps', compact('regionalGroups', 'periods', 'selectedPeriode', 'selectedBranch', 'points', 'pointsCount', 'showGrid', 'gridCount', 'gridData'));
+        return view('gps', compact('regionalGroups', 'periods', 'selectedPeriode', 'selectedBranch', 'points', 'pointsCount', 'showGrid', 'gridCount', 'gridData', 'searchBuktiPandu', 'searchTotalMatches', 'searchResultLimit'));
+    }
+
+    private function mapRowsToPoints($rows, bool $withMeta = false)
+    {
+        return $rows->map(function ($row) use ($withMeta) {
+            $coords = preg_split('/[\s,]+/', trim($this->normalizeOnboard($row->ONBOARD)));
+            if (count($coords) < 2 || !is_numeric($coords[0]) || !is_numeric($coords[1])) {
+                return null;
+            }
+
+            $point = [
+                'lat' => (float) $coords[0],
+                'lng' => (float) $coords[1],
+                'ppkb_code' => $row->PPKB_CODE,
+                'nm_kapal' => $row->NM_KAPAL,
+                'pandu_dari' => $row->PANDU_DARI,
+                'pandu_ke' => $row->PANDU_KE,
+                'mulai_pelaksanaan' => $row->MULAI_PELAKSANAAN,
+                'realisasi_via' => $row->REALISAS_PILOT_VIA,
+            ];
+
+            if ($withMeta) {
+                $point['nm_branch'] = $row->NM_BRANCH;
+                $point['no_bukti_pandu'] = $row->NO_BKT_PANDU;
+            }
+
+            return $point;
+        })->filter()->values();
     }
 
     public function exportGrid(Request $request)
