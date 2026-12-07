@@ -184,6 +184,21 @@ class NotaController extends Controller
         $pemanduanLokasiSummary = collect();
         $tundaLokasiSummary = collect();
 
+        // Breakdown per delegation (Pelindo vs SPJM). Card total yang sudah ada
+        // TETAP menampilkan gabungan keduanya; angka ini hanya info tambahan.
+        $totalNotaPelindo = 0;
+        $totalNotaSpjm = 0;
+        $totalPendapatanPanduPelindo = 0;
+        $totalPendapatanPanduSpjm = 0;
+        $totalPendapatanTundaPelindo = 0;
+        $totalPendapatanTundaSpjm = 0;
+        $totalNotaBatalPelindo = 0;
+        $totalNotaBatalSpjm = 0;
+        $totalPendapatanPanduBatalPelindo = 0;
+        $totalPendapatanPanduBatalSpjm = 0;
+        $totalPendapatanTundaBatalPelindo = 0;
+        $totalPendapatanTundaBatalSpjm = 0;
+
         // Only load data if at least one filter is selected (not 'all')
         if ($selectedPeriode != 'all' || $selectedBranch != 'all') {
             // Build query
@@ -231,7 +246,54 @@ class NotaController extends Controller
                         return $q->where('NAME_BRANCH', $selectedBranch);
                     })
                     ->sum('REVENUE');
-                
+
+                // Breakdown per delegation (Pelindo vs SPJM) untuk Total Nota,
+                // Pendapatan Pandu, dan Pendapatan Tunda. Card total di atas
+                // tetap menjumlahkan semua delegation - ini cuma info tambahan.
+                $notaByDelegation = DB::connection('dashboard_phinnisi')->table('pandu_prod')
+                    ->where('INVOICE', 'NOT LIKE', '%INV%')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('COUNT(DISTINCT INVOICE) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $panduRevenueByDelegation = DB::connection('dashboard_phinnisi')->table('pandu_prod')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('SUM(REVENUE) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $tundaRevenueByDelegation = DB::connection('dashboard_phinnisi')->table('tunda_prod')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('SUM(REVENUE) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $totalNotaPelindo = (int) ($notaByDelegation['PELINDO']->total ?? 0);
+                $totalNotaSpjm = (int) ($notaByDelegation['SPJM']->total ?? 0);
+                $totalPendapatanPanduPelindo = (float) ($panduRevenueByDelegation['PELINDO']->total ?? 0);
+                $totalPendapatanPanduSpjm = (float) ($panduRevenueByDelegation['SPJM']->total ?? 0);
+                $totalPendapatanTundaPelindo = (float) ($tundaRevenueByDelegation['PELINDO']->total ?? 0);
+                $totalPendapatanTundaSpjm = (float) ($tundaRevenueByDelegation['SPJM']->total ?? 0);
+
                 // Get cancelled invoices (Nota Batal) - BILLING starting with "HIS"
                 // Count distinct BILLING from pandu_prod only
                 $totalNotaBatal = DB::connection('dashboard_phinnisi')->table('pandu_prod')
@@ -266,6 +328,54 @@ class NotaController extends Controller
                         return $q->where('NAME_BRANCH', $selectedBranch);
                     })
                     ->sum('REVENUE');
+
+                // Breakdown per delegation (Pelindo vs SPJM) untuk Nota Batal -
+                // card total di atas tetap gabungan semua delegation.
+                $notaBatalByDelegation = DB::connection('dashboard_phinnisi')->table('pandu_prod')
+                    ->where('BILLING', 'LIKE', 'HIS%')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('COUNT(DISTINCT BILLING) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $panduBatalRevenueByDelegation = DB::connection('dashboard_phinnisi')->table('pandu_prod')
+                    ->where('BILLING', 'LIKE', 'HIS%')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('SUM(REVENUE) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $tundaBatalRevenueByDelegation = DB::connection('dashboard_phinnisi')->table('tunda_prod')
+                    ->where('BILLING', 'LIKE', 'HIS%')
+                    ->whereIn('DELEGATION', ['PELINDO', 'SPJM'])
+                    ->when($selectedPeriode != 'all', function($q) use ($selectedPeriode) {
+                        return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$selectedPeriode]);
+                    })
+                    ->when($selectedBranch != 'all', function($q) use ($selectedBranch) {
+                        return $q->where('NAME_BRANCH', $selectedBranch);
+                    })
+                    ->select('DELEGATION', DB::raw('SUM(REVENUE) as total'))
+                    ->groupBy('DELEGATION')
+                    ->get()->keyBy('DELEGATION');
+
+                $totalNotaBatalPelindo = (int) ($notaBatalByDelegation['PELINDO']->total ?? 0);
+                $totalNotaBatalSpjm = (int) ($notaBatalByDelegation['SPJM']->total ?? 0);
+                $totalPendapatanPanduBatalPelindo = (float) ($panduBatalRevenueByDelegation['PELINDO']->total ?? 0);
+                $totalPendapatanPanduBatalSpjm = (float) ($panduBatalRevenueByDelegation['SPJM']->total ?? 0);
+                $totalPendapatanTundaBatalPelindo = (float) ($tundaBatalRevenueByDelegation['PELINDO']->total ?? 0);
+                $totalPendapatanTundaBatalSpjm = (float) ($tundaBatalRevenueByDelegation['SPJM']->total ?? 0);
                 
                 // Get revenue per pilot - sum directly from REVENUE column (all rows)
                 $revenuePerPandu = DB::connection('dashboard_phinnisi')->table('pandu_prod')
@@ -368,6 +478,18 @@ class NotaController extends Controller
             'totalNotaBatal',
             'totalPendapatanPanduBatal',
             'totalPendapatanTundaBatal',
+            'totalNotaPelindo',
+            'totalNotaSpjm',
+            'totalPendapatanPanduPelindo',
+            'totalPendapatanPanduSpjm',
+            'totalPendapatanTundaPelindo',
+            'totalPendapatanTundaSpjm',
+            'totalNotaBatalPelindo',
+            'totalNotaBatalSpjm',
+            'totalPendapatanPanduBatalPelindo',
+            'totalPendapatanPanduBatalSpjm',
+            'totalPendapatanTundaBatalPelindo',
+            'totalPendapatanTundaBatalSpjm',
             'revenuePerPandu',
             'revenuePerTunda',
             'topShippingAgents',

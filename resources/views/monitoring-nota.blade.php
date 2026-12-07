@@ -188,11 +188,22 @@
                     </div>
                 </div>
             @else
+                @php
+                    $totalPendapatanGabunganPelindo = $totalPendapatanPanduPelindo + $totalPendapatanTundaPelindo;
+                    $totalPendapatanGabunganSpjm = $totalPendapatanPanduSpjm + $totalPendapatanTundaSpjm;
+                @endphp
                 <div class="col-md-3">
                     <div class="card stat-card">
                         <div class="card-body text-center">
                             <h3 class="text-primary">{{ number_format($totalNota) }}</h3>
                             <p class="mb-0"><i class="bi bi-file-earmark-text"></i> Total Nota</p>
+                            @if($totalNotaPelindo > 0 && $totalNotaSpjm > 0)
+                                <hr class="my-2">
+                                <div class="d-flex justify-content-center gap-3 small text-muted">
+                                    <span>Pelindo: <strong>{{ number_format($totalNotaPelindo) }}</strong></span>
+                                    <span>SPJM: <strong>{{ number_format($totalNotaSpjm) }}</strong></span>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -201,6 +212,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-success">Rp {{ number_format($totalPendapatanPandu, 0, ',', '.') }}</h3>
                             <p class="mb-0"><i class="bi bi-cash-coin"></i> Pendapatan Pandu</p>
+                            @if($totalPendapatanPanduPelindo > 0 && $totalPendapatanPanduSpjm > 0)
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp {{ number_format($totalPendapatanPanduPelindo, 0, ',', '.') }}</strong></span>
+                                    <span>SPJM: <strong>Rp {{ number_format($totalPendapatanPanduSpjm, 0, ',', '.') }}</strong></span>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -209,6 +227,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-info">Rp {{ number_format($totalPendapatanTunda, 0, ',', '.') }}</h3>
                             <p class="mb-0"><i class="bi bi-cash-stack"></i> Pendapatan Tunda</p>
+                            @if($totalPendapatanTundaPelindo > 0 && $totalPendapatanTundaSpjm > 0)
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp {{ number_format($totalPendapatanTundaPelindo, 0, ',', '.') }}</strong></span>
+                                    <span>SPJM: <strong>Rp {{ number_format($totalPendapatanTundaSpjm, 0, ',', '.') }}</strong></span>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -217,6 +242,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-warning">Rp {{ number_format($totalPendapatanPandu + $totalPendapatanTunda, 0, ',', '.') }}</h3>
                             <p class="mb-0"><i class="bi bi-currency-dollar"></i> Total Pendapatan</p>
+                            @if($totalPendapatanGabunganPelindo > 0 && $totalPendapatanGabunganSpjm > 0)
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp {{ number_format($totalPendapatanGabunganPelindo, 0, ',', '.') }}</strong></span>
+                                    <span>SPJM: <strong>Rp {{ number_format($totalPendapatanGabunganSpjm, 0, ',', '.') }}</strong></span>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -232,6 +264,13 @@
                         <h3 class="text-danger">{{ number_format($totalNotaBatal) }}</h3>
                         <p class="mb-0"><i class="bi bi-x-circle"></i> Jumlah Nota Batal</p>
                         <small class="text-muted">Billing dengan prefix "HIS"</small>
+                        @if($totalNotaBatalPelindo > 0 && $totalNotaBatalSpjm > 0)
+                            <hr class="my-2">
+                            <div class="d-flex justify-content-center gap-3 small text-muted">
+                                <span>Pelindo: <strong>{{ number_format($totalNotaBatalPelindo) }}</strong></span>
+                                <span>SPJM: <strong>{{ number_format($totalNotaBatalSpjm) }}</strong></span>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -243,6 +282,13 @@
                         @if($totalPendapatanPandu != 0)
                             <small class="text-muted">{{ number_format(($totalPendapatanPanduBatal / $totalPendapatanPandu) * 100, 2) }}% dari total</small>
                         @endif
+                        @if($totalPendapatanPanduBatalPelindo != 0 && $totalPendapatanPanduBatalSpjm != 0)
+                            <hr class="my-2">
+                            <div class="d-flex flex-column gap-1 small text-muted">
+                                <span>Pelindo: <strong>Rp {{ number_format($totalPendapatanPanduBatalPelindo, 0, ',', '.') }}</strong></span>
+                                <span>SPJM: <strong>Rp {{ number_format($totalPendapatanPanduBatalSpjm, 0, ',', '.') }}</strong></span>
+                            </div>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -253,6 +299,13 @@
                         <p class="mb-0"><i class="bi bi-cash-stack"></i> Nilai Nota Batal Tunda</p>
                         @if($totalPendapatanTunda != 0)
                             <small class="text-muted">{{ number_format(($totalPendapatanTundaBatal / $totalPendapatanTunda) * 100, 2) }}% dari total</small>
+                        @endif
+                        @if($totalPendapatanTundaBatalPelindo != 0 && $totalPendapatanTundaBatalSpjm != 0)
+                            <hr class="my-2">
+                            <div class="d-flex flex-column gap-1 small text-muted">
+                                <span>Pelindo: <strong>Rp {{ number_format($totalPendapatanTundaBatalPelindo, 0, ',', '.') }}</strong></span>
+                                <span>SPJM: <strong>Rp {{ number_format($totalPendapatanTundaBatalSpjm, 0, ',', '.') }}</strong></span>
+                            </div>
                         @endif
                     </div>
                 </div>

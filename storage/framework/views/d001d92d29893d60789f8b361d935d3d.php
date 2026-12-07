@@ -190,11 +190,22 @@
                     </div>
                 </div>
             <?php else: ?>
+                <?php
+                    $totalPendapatanGabunganPelindo = $totalPendapatanPanduPelindo + $totalPendapatanTundaPelindo;
+                    $totalPendapatanGabunganSpjm = $totalPendapatanPanduSpjm + $totalPendapatanTundaSpjm;
+                ?>
                 <div class="col-md-3">
                     <div class="card stat-card">
                         <div class="card-body text-center">
                             <h3 class="text-primary"><?php echo e(number_format($totalNota)); ?></h3>
                             <p class="mb-0"><i class="bi bi-file-earmark-text"></i> Total Nota</p>
+                            <?php if($totalNotaPelindo > 0 && $totalNotaSpjm > 0): ?>
+                                <hr class="my-2">
+                                <div class="d-flex justify-content-center gap-3 small text-muted">
+                                    <span>Pelindo: <strong><?php echo e(number_format($totalNotaPelindo)); ?></strong></span>
+                                    <span>SPJM: <strong><?php echo e(number_format($totalNotaSpjm)); ?></strong></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -203,6 +214,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-success">Rp <?php echo e(number_format($totalPendapatanPandu, 0, ',', '.')); ?></h3>
                             <p class="mb-0"><i class="bi bi-cash-coin"></i> Pendapatan Pandu</p>
+                            <?php if($totalPendapatanPanduPelindo > 0 && $totalPendapatanPanduSpjm > 0): ?>
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp <?php echo e(number_format($totalPendapatanPanduPelindo, 0, ',', '.')); ?></strong></span>
+                                    <span>SPJM: <strong>Rp <?php echo e(number_format($totalPendapatanPanduSpjm, 0, ',', '.')); ?></strong></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -211,6 +229,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-info">Rp <?php echo e(number_format($totalPendapatanTunda, 0, ',', '.')); ?></h3>
                             <p class="mb-0"><i class="bi bi-cash-stack"></i> Pendapatan Tunda</p>
+                            <?php if($totalPendapatanTundaPelindo > 0 && $totalPendapatanTundaSpjm > 0): ?>
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp <?php echo e(number_format($totalPendapatanTundaPelindo, 0, ',', '.')); ?></strong></span>
+                                    <span>SPJM: <strong>Rp <?php echo e(number_format($totalPendapatanTundaSpjm, 0, ',', '.')); ?></strong></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -219,6 +244,13 @@
                         <div class="card-body text-center">
                             <h3 class="text-warning">Rp <?php echo e(number_format($totalPendapatanPandu + $totalPendapatanTunda, 0, ',', '.')); ?></h3>
                             <p class="mb-0"><i class="bi bi-currency-dollar"></i> Total Pendapatan</p>
+                            <?php if($totalPendapatanGabunganPelindo > 0 && $totalPendapatanGabunganSpjm > 0): ?>
+                                <hr class="my-2">
+                                <div class="d-flex flex-column gap-1 small text-muted">
+                                    <span>Pelindo: <strong>Rp <?php echo e(number_format($totalPendapatanGabunganPelindo, 0, ',', '.')); ?></strong></span>
+                                    <span>SPJM: <strong>Rp <?php echo e(number_format($totalPendapatanGabunganSpjm, 0, ',', '.')); ?></strong></span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
                 </div>
@@ -234,6 +266,13 @@
                         <h3 class="text-danger"><?php echo e(number_format($totalNotaBatal)); ?></h3>
                         <p class="mb-0"><i class="bi bi-x-circle"></i> Jumlah Nota Batal</p>
                         <small class="text-muted">Billing dengan prefix "HIS"</small>
+                        <?php if($totalNotaBatalPelindo > 0 && $totalNotaBatalSpjm > 0): ?>
+                            <hr class="my-2">
+                            <div class="d-flex justify-content-center gap-3 small text-muted">
+                                <span>Pelindo: <strong><?php echo e(number_format($totalNotaBatalPelindo)); ?></strong></span>
+                                <span>SPJM: <strong><?php echo e(number_format($totalNotaBatalSpjm)); ?></strong></span>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -245,6 +284,13 @@
                         <?php if($totalPendapatanPandu != 0): ?>
                             <small class="text-muted"><?php echo e(number_format(($totalPendapatanPanduBatal / $totalPendapatanPandu) * 100, 2)); ?>% dari total</small>
                         <?php endif; ?>
+                        <?php if($totalPendapatanPanduBatalPelindo != 0 && $totalPendapatanPanduBatalSpjm != 0): ?>
+                            <hr class="my-2">
+                            <div class="d-flex flex-column gap-1 small text-muted">
+                                <span>Pelindo: <strong>Rp <?php echo e(number_format($totalPendapatanPanduBatalPelindo, 0, ',', '.')); ?></strong></span>
+                                <span>SPJM: <strong>Rp <?php echo e(number_format($totalPendapatanPanduBatalSpjm, 0, ',', '.')); ?></strong></span>
+                            </div>
+                        <?php endif; ?>
                     </div>
                 </div>
             </div>
@@ -255,6 +301,13 @@
                         <p class="mb-0"><i class="bi bi-cash-stack"></i> Nilai Nota Batal Tunda</p>
                         <?php if($totalPendapatanTunda != 0): ?>
                             <small class="text-muted"><?php echo e(number_format(($totalPendapatanTundaBatal / $totalPendapatanTunda) * 100, 2)); ?>% dari total</small>
+                        <?php endif; ?>
+                        <?php if($totalPendapatanTundaBatalPelindo != 0 && $totalPendapatanTundaBatalSpjm != 0): ?>
+                            <hr class="my-2">
+                            <div class="d-flex flex-column gap-1 small text-muted">
+                                <span>Pelindo: <strong>Rp <?php echo e(number_format($totalPendapatanTundaBatalPelindo, 0, ',', '.')); ?></strong></span>
+                                <span>SPJM: <strong>Rp <?php echo e(number_format($totalPendapatanTundaBatalSpjm, 0, ',', '.')); ?></strong></span>
+                            </div>
                         <?php endif; ?>
                     </div>
                 </div>
