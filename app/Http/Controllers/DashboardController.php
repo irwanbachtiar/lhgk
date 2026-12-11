@@ -334,11 +334,14 @@ class DashboardController extends Controller
             } else {
                 $statusNotaFilter = [$filterStatusNota];
             }
-            
+
+            // Dihitung per NO_UKK + PPKB_CODE (bukan per baris gerakan) agar
+            // konsisten dengan grid Data Status Nota yang sudah di-group.
             $statusNotaCount = Lhgk::whereIn('STATUS_NOTA', $statusNotaFilter)
                 ->where('PERIODE', $selectedPeriode)
                 ->where('NM_BRANCH', $selectedBranch)
-                ->count();
+                ->selectRaw('COUNT(DISTINCT NO_UKK, PPKB_CODE) as cnt')
+                ->value('cnt');
 
             $waitingTimeCount = Lhgk::whereRaw("(CAST(SUBSTRING_INDEX(WT, ' : ', 1) AS UNSIGNED) + CAST(SUBSTRING_INDEX(WT, ' : ', -1) AS UNSIGNED) / 60.0) > 0.5")
                 ->where('PERIODE', $selectedPeriode)
@@ -416,23 +419,27 @@ class DashboardController extends Controller
 
             $statusNotaData = null;
             if ($showStatusNota && $statusNotaCount > 0) {
-                $statusNotaData = Lhgk::select(
-                        'NO_UKK',
-                        'PPKB_CODE',
-                        'NM_KAPAL',
-                        'PELAYARAN',
-                        'NM_PERS_PANDU',
-                        'MULAI_PELAKSANAAN',
-                        'SELESAI_PELAKSANAAN',
-                        'PENDAPATAN_PANDU',
-                        'PENDAPATAN_TUNDA',
-                        'STATUS_NOTA'
+                // Satu NO_UKK + PPKB_CODE bisa punya beberapa baris gerakan
+                // (ARRIVE/SHIFTING/DEPARTURE), jadi di-group agar grid hanya
+                // menampilkan satu baris per NO_UKK + PPKB_CODE (no duplicate).
+                $statusNotaData = Lhgk::select('NO_UKK', 'PPKB_CODE')
+                    ->selectRaw('MAX(NM_KAPAL) as NM_KAPAL')
+                    ->selectRaw('MAX(PELAYARAN) as PELAYARAN')
+                    ->selectRaw('MAX(NM_PERS_PANDU) as NM_PERS_PANDU')
+                    ->selectRaw("DATE_FORMAT(MIN(STR_TO_DATE(MULAI_PELAKSANAAN, '%d-%m-%Y %H:%i')), '%d-%m-%Y %H:%i') as MULAI_PELAKSANAAN")
+                    ->selectRaw("DATE_FORMAT(MAX(STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y %H:%i')), '%d-%m-%Y %H:%i') as SELESAI_PELAKSANAAN")
+                    ->selectRaw('COALESCE(SUM(PENDAPATAN_PANDU), 0) as PENDAPATAN_PANDU')
+                    ->selectRaw('COALESCE(SUM(PENDAPATAN_TUNDA), 0) as PENDAPATAN_TUNDA')
+                    ->selectRaw('MAX(STATUS_NOTA) as STATUS_NOTA')
+                    ->selectRaw(
+                        "DATEDIFF(LAST_DAY(STR_TO_DATE(CONCAT('01-', ?), '%d-%m-%Y')), MAX(STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y %H:%i'))) as SELISIH_HARI",
+                        [$selectedPeriode]
                     )
-                    ->selectRaw("DATEDIFF(LAST_DAY(STR_TO_DATE(CONCAT('01-', PERIODE), '%d-%m-%Y')), STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y')) as SELISIH_HARI")
                     ->whereIn('STATUS_NOTA', $statusNotaFilter)
                     ->where('PERIODE', $selectedPeriode)
                     ->where('NM_BRANCH', $selectedBranch)
-                    ->orderBy('MULAI_PELAKSANAAN', 'desc')
+                    ->groupBy('NO_UKK', 'PPKB_CODE')
+                    ->orderByRaw("MIN(STR_TO_DATE(MULAI_PELAKSANAAN, '%d-%m-%Y %H:%i')) desc")
                     ->paginate(10)
                     ->appends(request()->query());
             }
@@ -1929,24 +1936,27 @@ class DashboardController extends Controller
             $statusNotaFilter = [$filterStatusNota];
         }
 
-        // Get all status nota data for export (include selisih hari)
-        $statusNotaData = Lhgk::select(
-                'NO_UKK',
-                'PPKB_CODE',
-                'NM_KAPAL',
-                'PELAYARAN',
-                'NM_PERS_PANDU',
-                'MULAI_PELAKSANAAN',
-                'SELESAI_PELAKSANAAN',
-                'PENDAPATAN_PANDU',
-                'PENDAPATAN_TUNDA',
-                'STATUS_NOTA'
+        // Get all status nota data for export (include selisih hari).
+        // Di-group per NO_UKK + PPKB_CODE agar hasil export konsisten dengan
+        // grid Data Status Nota (satu baris per NO_UKK + PPKB_CODE, no duplicate).
+        $statusNotaData = Lhgk::select('NO_UKK', 'PPKB_CODE')
+            ->selectRaw('MAX(NM_KAPAL) as NM_KAPAL')
+            ->selectRaw('MAX(PELAYARAN) as PELAYARAN')
+            ->selectRaw('MAX(NM_PERS_PANDU) as NM_PERS_PANDU')
+            ->selectRaw("DATE_FORMAT(MIN(STR_TO_DATE(MULAI_PELAKSANAAN, '%d-%m-%Y %H:%i')), '%d-%m-%Y %H:%i') as MULAI_PELAKSANAAN")
+            ->selectRaw("DATE_FORMAT(MAX(STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y %H:%i')), '%d-%m-%Y %H:%i') as SELESAI_PELAKSANAAN")
+            ->selectRaw('COALESCE(SUM(PENDAPATAN_PANDU), 0) as PENDAPATAN_PANDU')
+            ->selectRaw('COALESCE(SUM(PENDAPATAN_TUNDA), 0) as PENDAPATAN_TUNDA')
+            ->selectRaw('MAX(STATUS_NOTA) as STATUS_NOTA')
+            ->selectRaw(
+                "DATEDIFF(LAST_DAY(STR_TO_DATE(CONCAT('01-', ?), '%d-%m-%Y')), MAX(STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y %H:%i'))) as SELISIH_HARI",
+                [$selectedPeriode]
             )
-            ->selectRaw("DATEDIFF(LAST_DAY(STR_TO_DATE(CONCAT('01-', PERIODE), '%d-%m-%Y')), STR_TO_DATE(SELESAI_PELAKSANAAN, '%d-%m-%Y')) as SELISIH_HARI")
             ->whereIn('STATUS_NOTA', $statusNotaFilter)
             ->where('PERIODE', $selectedPeriode)
             ->where('NM_BRANCH', $selectedBranch)
-            ->orderBy('MULAI_PELAKSANAAN', 'desc')
+            ->groupBy('NO_UKK', 'PPKB_CODE')
+            ->orderByRaw("MIN(STR_TO_DATE(MULAI_PELAKSANAAN, '%d-%m-%Y %H:%i')) desc")
             ->get();
 
         if ($statusNotaData->isEmpty()) {
