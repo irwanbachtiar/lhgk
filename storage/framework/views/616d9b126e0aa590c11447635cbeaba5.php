@@ -956,6 +956,7 @@
                                     <tr>
                                         <th style="width:48px">No</th>
                                         <th style="width:140px">No. UKK</th>
+                                        <th style="width:140px">No. PPKB</th>
                                         <th style="width:260px">Nama Kapal</th>
                                         <th style="width:120px">Pelayaran</th>
                                         <th style="width:180px">Nama Pandu</th>
@@ -972,6 +973,7 @@
                                     <tr>
                                         <td><?php echo e($statusNotaData->firstItem() + $index); ?></td>
                                         <td><span class="ukk-badge"><?php echo e($data->NO_UKK); ?></span></td>
+                                        <td><?php echo e($data->PPKB_CODE ?? '-'); ?></td>
                                         <td class="nm-kapal"><strong title="<?php echo e($data->NM_KAPAL); ?>"><?php echo e(Str::limit($data->NM_KAPAL, 40)); ?></strong></td>
                                         <td><?php echo e($data->PELAYARAN ?? '-'); ?></td>
                                         <td><?php echo e($data->NM_PERS_PANDU); ?></td>

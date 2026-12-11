@@ -418,6 +418,7 @@ class DashboardController extends Controller
             if ($showStatusNota && $statusNotaCount > 0) {
                 $statusNotaData = Lhgk::select(
                         'NO_UKK',
+                        'PPKB_CODE',
                         'NM_KAPAL',
                         'PELAYARAN',
                         'NM_PERS_PANDU',

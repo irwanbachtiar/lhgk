@@ -950,6 +950,7 @@
                                     <tr>
                                         <th style="width:48px">No</th>
                                         <th style="width:140px">No. UKK</th>
+                                        <th style="width:140px">No. PPKB</th>
                                         <th style="width:260px">Nama Kapal</th>
                                         <th style="width:120px">Pelayaran</th>
                                         <th style="width:180px">Nama Pandu</th>
@@ -966,6 +967,7 @@
                                     <tr>
                                         <td>{{ $statusNotaData->firstItem() + $index }}</td>
                                         <td><span class="ukk-badge">{{ $data->NO_UKK }}</span></td>
+                                        <td>{{ $data->PPKB_CODE ?? '-' }}</td>
                                         <td class="nm-kapal"><strong title="{{ $data->NM_KAPAL }}">{{ Str::limit($data->NM_KAPAL, 40) }}</strong></td>
                                         <td>{{ $data->PELAYARAN ?? '-' }}</td>
                                         <td>{{ $data->NM_PERS_PANDU }}</td>
