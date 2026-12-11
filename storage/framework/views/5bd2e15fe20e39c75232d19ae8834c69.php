@@ -139,19 +139,29 @@
                                                 <th class="text-end"><?php echo e($periode); ?></th>
                                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                             <th class="text-end">Total</th>
+                                            <th class="text-end">Jumlah SPK</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         <?php $__currentLoopData = $branchTable['rows']; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $row): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                                             <tr>
-                                                <td class="nama-tunda"><?php echo e($row['nama_tunda']); ?></td>
+                                                <td class="nama-tunda align-middle" rowspan="2"><?php echo e($row['nama_tunda']); ?></td>
                                                 <?php $__currentLoopData = $periodeColumns; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $periode): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
                                                     <td class="text-end small">
                                                         <?php echo e($row['cells'][$periode] > 0 ? number_format($row['cells'][$periode], 0, ',', '.') : '-'); ?>
 
                                                     </td>
                                                 <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                                                <td class="text-end fw-bold"><?php echo e(number_format($row['total'], 0, ',', '.')); ?></td>
+                                                <td class="text-end fw-bold align-middle" rowspan="2"><?php echo e(number_format($row['total'], 0, ',', '.')); ?></td>
+                                                <td class="text-end align-middle" rowspan="2"><?php echo e(number_format($row['jumlah_spk'])); ?></td>
+                                            </tr>
+                                            <tr class="table-light">
+                                                <?php $__currentLoopData = $periodeColumns; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $periode): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                                    <td class="text-end text-muted" style="font-size: .72rem;">
+                                                        <?php echo e($row['spk_cells'][$periode] > 0 ? number_format($row['spk_cells'][$periode]) . ' SPK' : '-'); ?>
+
+                                                    </td>
+                                                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                             </tr>
                                         <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                     </tbody>
@@ -162,6 +172,15 @@
                                                 <td class="text-end"><?php echo e(number_format($branchTable['monthly_total'][$periode], 0, ',', '.')); ?></td>
                                             <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                                             <td class="text-end"><?php echo e(number_format($branchTable['grand_total'], 0, ',', '.')); ?></td>
+                                            <td class="text-end"><?php echo e(number_format($branchTable['grand_spk'])); ?></td>
+                                        </tr>
+                                        <tr class="text-muted" style="font-size: .78rem;">
+                                            <td class="nama-tunda">Total Jumlah SPK / Bulan</td>
+                                            <?php $__currentLoopData = $periodeColumns; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $periode): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                                                <td class="text-end"><?php echo e(number_format($branchTable['monthly_spk'][$periode])); ?></td>
+                                            <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+                                            <td class="text-end">-</td>
+                                            <td class="text-end fw-bold"><?php echo e(number_format($branchTable['grand_spk'])); ?></td>
                                         </tr>
                                     </tfoot>
                                 </table>

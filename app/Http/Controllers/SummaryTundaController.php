@@ -61,15 +61,20 @@ class SummaryTundaController extends Controller
             ->select('NAME_BRANCH', 'NAMA_TUNDA')
             ->selectRaw("$periodeExpr as periode")
             ->selectRaw('SUM(REVENUE) as total')
+            ->selectRaw('COUNT(VESSEL_NAME) as jumlah_spk')
             ->groupBy('NAME_BRANCH', 'NAMA_TUNDA')
             ->groupByRaw($periodeExpr)
             ->get();
 
-        // Susun struktur: wilayah -> branch -> nama tunda -> periode -> total
+        // Susun struktur: wilayah -> branch -> nama tunda -> periode -> [total, jumlah_spk]
+        // Jumlah SPK dihitung dari jumlah data (baris) berdasarkan nama kapal (VESSEL_NAME).
         $structure = [];
         foreach ($rows as $row) {
             $wilayah = $branchToRegional[$row->NAME_BRANCH] ?? 'LAINNYA';
-            $structure[$wilayah][$row->NAME_BRANCH][trim($row->NAMA_TUNDA)][$row->periode] = (float) $row->total;
+            $structure[$wilayah][$row->NAME_BRANCH][trim($row->NAMA_TUNDA)][$row->periode] = [
+                'total' => (float) $row->total,
+                'jumlah_spk' => (int) $row->jumlah_spk,
+            ];
         }
 
         $regionalData = [];
@@ -127,6 +132,7 @@ class SummaryTundaController extends Controller
             ->select('NAME_BRANCH', 'NAMA_TUNDA')
             ->selectRaw("$periodeExpr as periode")
             ->selectRaw('SUM(REVENUE) as total')
+            ->selectRaw('COUNT(VESSEL_NAME) as jumlah_spk')
             ->groupBy('NAME_BRANCH', 'NAMA_TUNDA')
             ->groupByRaw($periodeExpr)
             ->get();
@@ -137,7 +143,10 @@ class SummaryTundaController extends Controller
 
         $structure = [];
         foreach ($rows as $row) {
-            $structure[$row->NAME_BRANCH][trim($row->NAMA_TUNDA)][$row->periode] = (float) $row->total;
+            $structure[$row->NAME_BRANCH][trim($row->NAMA_TUNDA)][$row->periode] = [
+                'total' => (float) $row->total,
+                'jumlah_spk' => (int) $row->jumlah_spk,
+            ];
         }
 
         $branchTables = [];
@@ -165,7 +174,7 @@ class SummaryTundaController extends Controller
                 // Header per branch, diikuti baris kosong pemisah antar branch
                 // agar data tiap branch terpisah jelas saat dibuka di Excel.
                 fputcsv($file, ['Branch: ' . $branchTable['branch']]);
-                fputcsv($file, array_merge(['No', 'Nama Tunda'], $periodeColumns, ['Total']));
+                fputcsv($file, array_merge(['No', 'Nama Tunda'], $periodeColumns, ['Total', 'Jumlah SPK']));
 
                 $no = 1;
                 foreach ($branchTable['rows'] as $row) {
@@ -174,7 +183,16 @@ class SummaryTundaController extends Controller
                         $line[] = number_format($row['cells'][$periode], 0, ',', '.');
                     }
                     $line[] = number_format($row['total'], 0, ',', '.');
+                    $line[] = $row['jumlah_spk'];
                     fputcsv($file, $line);
+
+                    $spkLine = ['', $row['nama_tunda'] . ' (Jumlah SPK)'];
+                    foreach ($periodeColumns as $periode) {
+                        $spkLine[] = $row['spk_cells'][$periode];
+                    }
+                    $spkLine[] = '';
+                    $spkLine[] = $row['jumlah_spk'];
+                    fputcsv($file, $spkLine);
                 }
 
                 $totalLine = ['', 'Total Pendapatan / Bulan'];
@@ -182,7 +200,16 @@ class SummaryTundaController extends Controller
                     $totalLine[] = number_format($branchTable['monthly_total'][$periode], 0, ',', '.');
                 }
                 $totalLine[] = number_format($branchTable['grand_total'], 0, ',', '.');
+                $totalLine[] = $branchTable['grand_spk'];
                 fputcsv($file, $totalLine);
+
+                $spkTotalLine = ['', 'Total Jumlah SPK / Bulan'];
+                foreach ($periodeColumns as $periode) {
+                    $spkTotalLine[] = $branchTable['monthly_spk'][$periode];
+                }
+                $spkTotalLine[] = '';
+                $spkTotalLine[] = $branchTable['grand_spk'];
+                fputcsv($file, $spkTotalLine);
 
                 fputcsv($file, []);
             }
@@ -195,39 +222,55 @@ class SummaryTundaController extends Controller
 
     /**
      * Susun daftar baris nama tunda (diurutkan desc berdasar total) beserta
-     * total per bulan dan grand total, dari struktur [nama_tunda => [periode => total]].
+     * total per bulan dan grand total, dari struktur
+     * [nama_tunda => [periode => ['total' => revenue, 'jumlah_spk' => count]]].
+     * Jumlah SPK dihitung dari jumlah data (baris) berdasarkan nama kapal.
      */
     private function aggregateTundaRows(array $tundas, array $periodeColumns)
     {
         $rows = [];
         $monthlyTotal = array_fill_keys($periodeColumns, 0.0);
+        $monthlySpk = array_fill_keys($periodeColumns, 0);
         $grandTotal = 0.0;
+        $grandSpk = 0;
 
         uasort($tundas, function ($a, $b) {
-            return array_sum($b) <=> array_sum($a);
+            $sum = fn ($periodeValues) => array_sum(array_column($periodeValues, 'total'));
+            return $sum($b) <=> $sum($a);
         });
 
         foreach ($tundas as $tundaName => $periodeValues) {
             $rowTotal = 0.0;
+            $rowSpk = 0;
             $cells = [];
+            $spkCells = [];
             foreach ($periodeColumns as $periode) {
-                $value = $periodeValues[$periode] ?? 0.0;
+                $value = $periodeValues[$periode]['total'] ?? 0.0;
+                $spk = $periodeValues[$periode]['jumlah_spk'] ?? 0;
                 $cells[$periode] = $value;
+                $spkCells[$periode] = $spk;
                 $rowTotal += $value;
+                $rowSpk += $spk;
                 $monthlyTotal[$periode] += $value;
+                $monthlySpk[$periode] += $spk;
             }
             $rows[] = [
                 'nama_tunda' => $tundaName,
                 'cells' => $cells,
+                'spk_cells' => $spkCells,
                 'total' => $rowTotal,
+                'jumlah_spk' => $rowSpk,
             ];
             $grandTotal += $rowTotal;
+            $grandSpk += $rowSpk;
         }
 
         return [
             'rows' => $rows,
             'monthly_total' => $monthlyTotal,
+            'monthly_spk' => $monthlySpk,
             'grand_total' => $grandTotal,
+            'grand_spk' => $grandSpk,
         ];
     }
 

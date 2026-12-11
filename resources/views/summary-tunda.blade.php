@@ -138,18 +138,27 @@
                                                 <th class="text-end">{{ $periode }}</th>
                                             @endforeach
                                             <th class="text-end">Total</th>
+                                            <th class="text-end">Jumlah SPK</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         @foreach($branchTable['rows'] as $row)
                                             <tr>
-                                                <td class="nama-tunda">{{ $row['nama_tunda'] }}</td>
+                                                <td class="nama-tunda align-middle" rowspan="2">{{ $row['nama_tunda'] }}</td>
                                                 @foreach($periodeColumns as $periode)
                                                     <td class="text-end small">
                                                         {{ $row['cells'][$periode] > 0 ? number_format($row['cells'][$periode], 0, ',', '.') : '-' }}
                                                     </td>
                                                 @endforeach
-                                                <td class="text-end fw-bold">{{ number_format($row['total'], 0, ',', '.') }}</td>
+                                                <td class="text-end fw-bold align-middle" rowspan="2">{{ number_format($row['total'], 0, ',', '.') }}</td>
+                                                <td class="text-end align-middle" rowspan="2">{{ number_format($row['jumlah_spk']) }}</td>
+                                            </tr>
+                                            <tr class="table-light">
+                                                @foreach($periodeColumns as $periode)
+                                                    <td class="text-end text-muted" style="font-size: .72rem;">
+                                                        {{ $row['spk_cells'][$periode] > 0 ? number_format($row['spk_cells'][$periode]) . ' SPK' : '-' }}
+                                                    </td>
+                                                @endforeach
                                             </tr>
                                         @endforeach
                                     </tbody>
@@ -160,6 +169,15 @@
                                                 <td class="text-end">{{ number_format($branchTable['monthly_total'][$periode], 0, ',', '.') }}</td>
                                             @endforeach
                                             <td class="text-end">{{ number_format($branchTable['grand_total'], 0, ',', '.') }}</td>
+                                            <td class="text-end">{{ number_format($branchTable['grand_spk']) }}</td>
+                                        </tr>
+                                        <tr class="text-muted" style="font-size: .78rem;">
+                                            <td class="nama-tunda">Total Jumlah SPK / Bulan</td>
+                                            @foreach($periodeColumns as $periode)
+                                                <td class="text-end">{{ number_format($branchTable['monthly_spk'][$periode]) }}</td>
+                                            @endforeach
+                                            <td class="text-end">-</td>
+                                            <td class="text-end fw-bold">{{ number_format($branchTable['grand_spk']) }}</td>
                                         </tr>
                                     </tfoot>
                                 </table>

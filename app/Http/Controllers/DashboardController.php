@@ -1932,6 +1932,7 @@ class DashboardController extends Controller
         // Get all status nota data for export (include selisih hari)
         $statusNotaData = Lhgk::select(
                 'NO_UKK',
+                'PPKB_CODE',
                 'NM_KAPAL',
                 'PELAYARAN',
                 'NM_PERS_PANDU',
@@ -1973,6 +1974,7 @@ class DashboardController extends Controller
             fputcsv($file, [
                 'No',
                 'No. UKK',
+                'No. PPKB',
                 'Nama Kapal',
                 'Pelayaran',
                 'Nama Pandu',
@@ -1991,6 +1993,7 @@ class DashboardController extends Controller
                 fputcsv($file, [
                     $no++,
                     $data->NO_UKK,
+                    $data->PPKB_CODE ?? '-',
                     $data->NM_KAPAL,
                     $data->PELAYARAN ?? '-',
                     $data->NM_PERS_PANDU,
@@ -2007,6 +2010,7 @@ class DashboardController extends Controller
             // Summary
             fputcsv($file, []);
             fputcsv($file, [
+                '',
                 '',
                 '',
                 '',
