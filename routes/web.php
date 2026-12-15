@@ -61,6 +61,8 @@ Route::get('/export-nota-batal', [NotaController::class, 'exportNotaBatal'])->na
 Route::get('/export-top-shipping-agent', [NotaController::class, 'exportTopShippingAgents'])->name('export.top.shipping.agent');
 Route::get('/export-pemanduan-lokasi-summary', [NotaController::class, 'exportPemanduanLokasiSummary'])->name('export.pemanduan.lokasi.summary');
 Route::get('/export-tunda-lokasi-summary', [NotaController::class, 'exportTundaLokasiSummary'])->name('export.tunda.lokasi.summary');
+Route::get('/get-pnbp-data', [NotaController::class, 'getPnbpData'])->name('get.pnbp.data');
+Route::get('/export-pnbp', [NotaController::class, 'exportPnbp'])->name('export.pnbp');
 Route::get('/gps', [GpsController::class, 'index'])->name('gps');
 Route::get('/export-gps', [GpsController::class, 'exportGrid'])->name('export.gps');
 

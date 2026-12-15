@@ -49,6 +49,8 @@ class RoleAccess
         'export.top.shipping.agent',
         'export.pemanduan.lokasi.summary',
         'export.tunda.lokasi.summary',
+        'get.pnbp.data',
+        'export.pnbp',
     ];
 
     public static function wilayahForRole(string $role): ?string

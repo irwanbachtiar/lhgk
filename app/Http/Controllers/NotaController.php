@@ -1502,4 +1502,266 @@ class NotaController extends Controller
 
         return response()->stream($callback, 200, $headers);
     }
+
+    /**
+     * Data PNBP: satu baris per nomor invoice. Revenue pandu (pandu_prod) dan
+     * revenue tunda (tunda_prod) dengan invoice yang sama digabung; nota batal
+     * (BILLING HIS%) tidak dihitung. Atribut kapal diambil dari pandu_prod,
+     * fallback ke tunda_prod untuk invoice yang hanya ada di tunda_prod.
+     * Keterangan = daftar dermaga tujuan (TO_LOCATION) pada invoice tersebut.
+     */
+    /**
+     * Ekspresi SQL: TO_LOCATION dianggap dermaga bila tidak mengandung LAUT,
+     * REDE, atau kata LABUH (Area Labuh, Zona Labuh, ...). Lokasi yang
+     * mengandung STS selalu dianggap dermaga. LABUH dicocokkan sebagai awal
+     * kata agar "PELABUHAN" tidak ikut terhitung sebagai area labuh.
+     */
+    private function pnbpDermagaExpr()
+    {
+        return "(UPPER(TO_LOCATION) REGEXP '(^|[^A-Z])STS([^A-Z]|$)'
+            OR (UPPER(TO_LOCATION) NOT LIKE '%LAUT%'
+                AND UPPER(TO_LOCATION) NOT LIKE '%REDE%'
+                AND UPPER(TO_LOCATION) NOT REGEXP '(^|[^A-Z])LABUH'))";
+    }
+
+    private function pnbpQuery($periode, $branch)
+    {
+        $dermagaExpr = $this->pnbpDermagaExpr();
+        $source = function ($table, $isPandu) use ($periode, $branch, $dermagaExpr) {
+            return DB::connection('dashboard_phinnisi')->table($table)
+                ->select(
+                    'INVOICE',
+                    DB::raw('MAX(INVOICE_DATE) as INVOICE_DATE'),
+                    DB::raw('MAX(VESSEL_NAME) as VESSEL_NAME'),
+                    DB::raw('MAX(NO_PKK) as NO_PKK'),
+                    DB::raw('MAX(PPKB_CODE) as PPKB_CODE'),
+                    DB::raw('MAX(BILLING) as BILLING'),
+                    DB::raw('MAX(FLAG) as FLAG'),
+                    DB::raw('MAX(GRT) as GRT'),
+                    DB::raw('MAX(LOA) as LOA'),
+                    DB::raw('MAX(DELEGATION) as DELEGATION'),
+                    DB::raw("GROUP_CONCAT(DISTINCT CASE WHEN TRIM(TO_LOCATION) != '' AND {$dermagaExpr} THEN TRIM(TO_LOCATION) END ORDER BY TRIM(TO_LOCATION) SEPARATOR ', ') as KETERANGAN"),
+                    DB::raw($isPandu ? 'SUM(REVENUE) as REVENUE_PANDU' : '0 as REVENUE_PANDU'),
+                    DB::raw($isPandu ? '0 as REVENUE_TUNDA' : 'SUM(REVENUE) as REVENUE_TUNDA'),
+                    DB::raw(($isPandu ? '1' : '0') . ' as IS_PANDU')
+                )
+                ->whereNotNull('INVOICE')
+                ->where('INVOICE', '!=', '')
+                ->where('BILLING', 'NOT LIKE', 'HIS%')
+                ->when($periode != 'all', function ($q) use ($periode) {
+                    return $q->whereRaw('DATE_FORMAT(STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\'), \'%m-%Y\') = ?', [$periode]);
+                })
+                ->when($branch != 'all', function ($q) use ($branch) {
+                    return $q->where('NAME_BRANCH', $branch);
+                })
+                ->groupBy('INVOICE');
+        };
+
+        $combined = $source('pandu_prod', true)->unionAll($source('tunda_prod', false));
+
+        // Ambil atribut dari pandu_prod bila ada, selain itu dari tunda_prod.
+        $pick = function ($col) {
+            return DB::raw("COALESCE(MAX(CASE WHEN IS_PANDU = 1 THEN {$col} END), MAX({$col})) as {$col}");
+        };
+
+        return DB::connection('dashboard_phinnisi')
+            ->query()
+            ->fromSub($combined, 'pnbp_src')
+            ->select(
+                'INVOICE',
+                $pick('INVOICE_DATE'),
+                $pick('VESSEL_NAME'),
+                $pick('NO_PKK'),
+                $pick('PPKB_CODE'),
+                $pick('BILLING'),
+                $pick('FLAG'),
+                $pick('GRT'),
+                $pick('LOA'),
+                $pick('DELEGATION'),
+                $pick('KETERANGAN'),
+                DB::raw('SUM(REVENUE_PANDU) as REVENUE_PANDU'),
+                DB::raw('SUM(REVENUE_TUNDA) as REVENUE_TUNDA')
+            )
+            ->groupBy('INVOICE');
+    }
+
+    private function pnbpOrderedQuery($periode, $branch)
+    {
+        return DB::connection('dashboard_phinnisi')
+            ->query()
+            ->fromSub($this->pnbpQuery($periode, $branch), 'pnbp')
+            ->orderByRaw('STR_TO_DATE(INVOICE_DATE, \'%d-%m-%Y\') DESC')
+            ->orderBy('INVOICE');
+    }
+
+    private function pnbpJenisPelayanan($row)
+    {
+        $pandu = (float) $row->REVENUE_PANDU != 0;
+        $tunda = (float) $row->REVENUE_TUNDA != 0;
+        if ($pandu && $tunda) {
+            return 'Pemanduan & Penundaan';
+        }
+        if ($tunda) {
+            return 'Penundaan';
+        }
+        return 'Pemanduan';
+    }
+
+    private function pnbpFormatRow($row)
+    {
+        $total = (float) $row->REVENUE_PANDU + (float) $row->REVENUE_TUNDA;
+        return [
+            'VESSEL_NAME' => $row->VESSEL_NAME,
+            'NO_PKK' => $row->NO_PKK,
+            'INVOICE' => $row->INVOICE,
+            'PPKB_CODE' => $row->PPKB_CODE,
+            'BILLING' => $row->BILLING,
+            'FLAG' => $row->FLAG,
+            'GRT' => $row->GRT,
+            'LOA' => $row->LOA,
+            'JENIS_PELAYANAN' => $this->pnbpJenisPelayanan($row),
+            'REVENUE_PANDU' => (float) $row->REVENUE_PANDU,
+            'REVENUE_TUNDA' => (float) $row->REVENUE_TUNDA,
+            'TOTAL' => $total,
+            'PNBP' => $total * self::PNBP_RATE,
+            'KETERANGAN' => $row->KETERANGAN ?? '',
+            'DELEGATION' => $row->DELEGATION,
+        ];
+    }
+
+    private const PNBP_RATE = 0.05;
+
+    public function getPnbpData(Request $request)
+    {
+        $selectedPeriode = $request->get('periode', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
+        $perPage = 100;
+        $page = max(1, (int) $request->get('page', 1));
+
+        try {
+            // Ringkasan (jumlah invoice & total) cukup dihitung sekali, saat halaman
+            // pertama dimuat; halaman berikutnya memakai ringkasan yang disimpan di browser.
+            $summary = null;
+            if ($request->boolean('with_summary', true)) {
+                $summary = DB::connection('dashboard_phinnisi')
+                    ->query()
+                    ->fromSub($this->pnbpQuery($selectedPeriode, $selectedBranch), 'pnbp')
+                    ->selectRaw('COUNT(*) as total_rows, COALESCE(SUM(REVENUE_PANDU), 0) as revenue_pandu, COALESCE(SUM(REVENUE_TUNDA), 0) as revenue_tunda')
+                    ->first();
+            }
+
+            $rows = $this->pnbpOrderedQuery($selectedPeriode, $selectedBranch)
+                ->offset(($page - 1) * $perPage)
+                ->limit($perPage)
+                ->get()
+                ->map(fn ($row) => $this->pnbpFormatRow($row));
+        } catch (\Exception $e) {
+            \Log::error('monitoring-nota: failed to load PNBP data: ' . $e->getMessage());
+            return response()->json(['error' => 'Gagal memuat data PNBP'], 500);
+        }
+
+        $response = [
+            'data' => $rows,
+            'page' => $page,
+            'per_page' => $perPage,
+        ];
+
+        if ($summary) {
+            $grandTotal = (float) $summary->revenue_pandu + (float) $summary->revenue_tunda;
+            $response['summary'] = [
+                'total' => (int) $summary->total_rows,
+                'last_page' => max(1, (int) ceil($summary->total_rows / $perPage)),
+                'totals' => [
+                    'REVENUE_PANDU' => (float) $summary->revenue_pandu,
+                    'REVENUE_TUNDA' => (float) $summary->revenue_tunda,
+                    'TOTAL' => $grandTotal,
+                    'PNBP' => $grandTotal * self::PNBP_RATE,
+                ],
+            ];
+        }
+
+        return response()->json($response);
+    }
+
+    public function exportPnbp(Request $request)
+    {
+        $selectedPeriode = $request->get('periode', 'all');
+        $selectedBranch = $this->resolveSelectedBranch($request);
+
+        try {
+            $rows = $this->pnbpOrderedQuery($selectedPeriode, $selectedBranch)->get();
+        } catch (\Exception $e) {
+            return redirect()->back()->with('error', 'Gagal mengambil data: ' . $e->getMessage());
+        }
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('PNBP');
+
+        $headers = ['NO', 'NAMA KAPAL', 'NOMOR PKK', 'NOMOR INVOICE', 'NOMOR PPKB', 'NOMOR DPJK',
+            "BENDERA\nKAPAL", 'GT', 'LOA', 'JENIS PELAYANAN', "REVENUE\nPEMANDUAN", "REVENUE\nPENUNDAAN",
+            'TOTAL', "KONTRIBUSI PNBP\n(Rp)", 'KETERANGAN', 'DELEGATION'];
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getRowDimension(1)->setRowHeight(32);
+
+        $r = 2;
+        foreach ($rows as $i => $row) {
+            $d = $this->pnbpFormatRow($row);
+            $sheet->setCellValue('A' . $r, $i + 1);
+            // Kolom nomor ditulis sebagai teks agar tidak berubah jadi angka ilmiah
+            foreach (['B' => 'VESSEL_NAME', 'C' => 'NO_PKK', 'D' => 'INVOICE', 'E' => 'PPKB_CODE',
+                      'F' => 'BILLING', 'G' => 'FLAG', 'J' => 'JENIS_PELAYANAN', 'O' => 'KETERANGAN', 'P' => 'DELEGATION'] as $col => $key) {
+                $sheet->setCellValueExplicit($col . $r, (string) $d[$key], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            }
+            $sheet->setCellValue('H' . $r, is_numeric($d['GRT']) ? (float) $d['GRT'] : $d['GRT']);
+            $sheet->setCellValue('I' . $r, is_numeric($d['LOA']) ? (float) $d['LOA'] : $d['LOA']);
+            $sheet->setCellValue('K' . $r, $d['REVENUE_PANDU']);
+            $sheet->setCellValue('L' . $r, $d['REVENUE_TUNDA']);
+            $sheet->setCellValue('M' . $r, "=K{$r}+L{$r}");
+            $sheet->setCellValue('N' . $r, "=M{$r}*5%");
+            $r++;
+        }
+        $lastRow = $r - 1;
+
+        // Baris total
+        $sheet->setCellValue('A' . $r, 'TOTAL');
+        $sheet->mergeCells("A{$r}:J{$r}");
+        foreach (['K', 'L', 'M', 'N'] as $col) {
+            $sheet->setCellValue($col . $r, $lastRow >= 2 ? "=SUM({$col}2:{$col}{$lastRow})" : 0);
+        }
+        $sheet->getStyle("A{$r}:P{$r}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $sheet->getStyle('A1:P1')->applyFromArray([
+            'font' => ['bold' => true],
+            'alignment' => [
+                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+                'wrapText' => true,
+            ],
+        ]);
+        $sheet->getStyle("A1:P{$r}")->getBorders()->getAllBorders()
+            ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
+        $sheet->getStyle("K2:N{$r}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("A2:A{$lastRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+
+        $widths = ['A' => 6, 'B' => 28, 'C' => 18, 'D' => 26, 'E' => 16, 'F' => 18, 'G' => 14, 'H' => 10,
+                   'I' => 10, 'J' => 24, 'K' => 16, 'L' => 16, 'M' => 16, 'N' => 18, 'O' => 45, 'P' => 14];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
+        }
+        $sheet->freezePane('A2');
+
+        $filename = 'pnbp_' . ($selectedBranch != 'all' ? preg_replace('/[^A-Za-z0-9_-]+/', '_', $selectedBranch) . '_' : '') .
+                    ($selectedPeriode != 'all' ? $selectedPeriode . '_' : '') .
+                    date('Ymd_His') . '.xlsx';
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
 }

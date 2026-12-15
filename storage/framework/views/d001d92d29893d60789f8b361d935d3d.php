@@ -29,6 +29,30 @@
             box-shadow: 0 2px 4px rgba(0,0,0,0.1);
             margin-bottom: 20px;
         }
+        .pnbp-grid {
+            max-height: 600px;
+        }
+        .pnbp-grid table {
+            border: 1px solid #000;
+            font-size: 0.85rem;
+        }
+        .pnbp-grid th,
+        .pnbp-grid td {
+            border: 1px solid #000 !important;
+            white-space: nowrap;
+        }
+        .pnbp-grid thead th {
+            position: sticky;
+            top: 0;
+            background: #fff;
+            font-weight: 700;
+            vertical-align: middle;
+            z-index: 1;
+        }
+        .pnbp-grid tfoot td {
+            font-weight: 700;
+            background: #f8f9fa;
+        }
         .upload-section {
             background: white;
             padding: 20px;
@@ -665,77 +689,84 @@
         </div>
         <?php endif; ?>
 
-        <!-- Upload CSV Section -->
-        <div class="upload-section">
-            <h5 class="mb-3"><i class="bi bi-upload"></i> Upload Data CSV</h5>
-            
-            <?php if($errors->any()): ?>
-                <div class="alert alert-danger">
-                    <strong>Error!</strong>
-                    <ul class="mb-0">
-                        <?php $__currentLoopData = $errors->all(); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                            <li><?php echo e($error); ?></li>
-                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
-
-            <?php if(session('success')): ?>
-                <div class="alert alert-success">
-                    <i class="bi bi-check-circle"></i> <?php echo e(session('success')); ?>
-
-                </div>
-            <?php endif; ?>
-
-            <?php if(session('import_errors')): ?>
-                <div class="alert alert-warning">
-                    <strong>Beberapa baris gagal diimport:</strong>
-                    <ul class="mb-0" style="max-height: 200px; overflow-y: auto;">
-                        <?php $__currentLoopData = session('import_errors'); $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $error): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
-                            <li><?php echo e($error); ?></li>
-                        <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
-                    </ul>
-                </div>
-            <?php endif; ?>
-
-            <div class="row">
-                <div class="col-md-6">
-                    <h6 class="mb-3"><i class="bi bi-file-earmark-text"></i> Upload Data Pandu (pandu_prod)</h6>
-                    <form method="POST" action="<?php echo e(route('upload.nota.csv')); ?>" enctype="multipart/form-data" class="mb-3" id="uploadPanduForm">
-                        <?php echo csrf_field(); ?>
-                        <div class="row">
-                            <div class="col-md-8">
-                                <input type="file" name="csv_file" class="form-control" accept=".csv,.txt" required id="csvFilePandu">
-                                <small class="text-muted">Format: CSV (max 10MB)</small>
-                            </div>
-                            <div class="col-md-4">
-                                <button type="submit" class="btn btn-primary w-100" id="uploadPanduBtn">
-                                    <i class="bi bi-upload"></i> Upload Pandu
+        <?php if($selectedPeriode != 'all' || $selectedBranch != 'all'): ?>
+        <!-- PNBP Section -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card stat-card">
+                    <div class="card-header" style="background: linear-gradient(135deg, #198754 0%, #146c43 100%); color: white;">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <h5 class="mb-0"><i class="bi bi-bank"></i> PNBP</h5>
+                            <div>
+                                <button type="button" class="btn btn-light btn-sm me-2" id="togglePnbpBtn" onclick="togglePnbpTable()">
+                                    <i class="bi bi-eye"></i> Tampilkan Data
                                 </button>
+                                <a href="<?php echo e(route('export.pnbp', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch])); ?>"
+                                   class="btn btn-warning btn-sm" id="downloadPnbpBtn" style="display: none;">
+                                    <i class="bi bi-file-earmark-excel"></i> Download Excel
+                                </a>
                             </div>
                         </div>
-                    </form>
-                </div>
-
-                <div class="col-md-6">
-                    <h6 class="mb-3"><i class="bi bi-water"></i> Upload Data Tunda (tunda_prod)</h6>
-                    <form method="POST" action="<?php echo e(route('upload.tunda.csv')); ?>" enctype="multipart/form-data" class="mb-3" id="uploadTundaForm">
-                        <?php echo csrf_field(); ?>
-                        <div class="row">
-                            <div class="col-md-8">
-                                <input type="file" name="tunda_csv_file" class="form-control" accept=".csv,.txt" required id="csvFileTunda">
-                                <small class="text-muted">Format: CSV (max 10MB)</small>
+                    </div>
+                    <div class="card-body" id="pnbpTableContainer" style="display: none;">
+                        <div class="text-center py-4" id="pnbpLoading">
+                            <div class="spinner-border text-success" role="status">
+                                <span class="visually-hidden">Loading...</span>
                             </div>
-                            <div class="col-md-4">
-                                <button type="submit" class="btn btn-info w-100" id="uploadTundaBtn">
-                                    <i class="bi bi-upload"></i> Upload Tunda
-                                </button>
+                            <p class="mt-2">Memuat data PNBP...</p>
+                        </div>
+                        <div id="pnbpTableWrapper" style="display: none;">
+                            <div class="table-responsive pnbp-grid">
+                                <table class="table table-bordered table-sm align-middle mb-0" id="pnbpTable">
+                                    <thead>
+                                        <tr class="text-center">
+                                            <th>NO</th>
+                                            <th>NAMA KAPAL</th>
+                                            <th>NOMOR PKK</th>
+                                            <th>NOMOR INVOICE</th>
+                                            <th>NOMOR PPKB</th>
+                                            <th>NOMOR DPJK</th>
+                                            <th>BENDERA<br>KAPAL</th>
+                                            <th>GT</th>
+                                            <th>LOA</th>
+                                            <th>JENIS PELAYANAN</th>
+                                            <th>REVENUE<br>PEMANDUAN</th>
+                                            <th>REVENUE<br>PENUNDAAN</th>
+                                            <th>TOTAL</th>
+                                            <th>KONTRIBUSI PNBP<br><small>(Rp)</small></th>
+                                            <th>KETERANGAN</th>
+                                            <th>DELEGATION</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="pnbpTableBody"></tbody>
+                                    <tfoot id="pnbpTableFoot"></tfoot>
+                                </table>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center mt-3">
+                                <small class="text-muted" id="pnbpInfo"></small>
+                                <div class="btn-group btn-group-sm">
+                                    <button type="button" class="btn btn-outline-secondary" id="pnbpPrevBtn" onclick="loadPnbpData(pnbpPage - 1)">
+                                        <i class="bi bi-chevron-left"></i> Sebelumnya
+                                    </button>
+                                    <button type="button" class="btn btn-outline-secondary" id="pnbpNextBtn" onclick="loadPnbpData(pnbpPage + 1)">
+                                        Berikutnya <i class="bi bi-chevron-right"></i>
+                                    </button>
+                                </div>
                             </div>
                         </div>
-                    </form>
+                        <div id="pnbpEmpty" style="display: none;">
+                            <div class="text-center text-muted py-4">
+                                <i class="bi bi-inbox fs-1"></i>
+                                <p class="mt-2" id="pnbpEmptyText">Tidak ada data PNBP</p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>
+        <?php endif; ?>
+
+        
 
         <!-- Data Table - DISABLED -->
         <!--
@@ -778,7 +809,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js" integrity="sha384-geWF76RCwLtnZ8qwWowPQNguL3RmwHVBC9FhGdlKrxdiJJigb/j/68SIy3Te4Bkz" crossorigin="anonymous"></script>
     <script>
         // Handle pandu form submission with loading state
-        document.getElementById('uploadPanduForm').addEventListener('submit', function(e) {
+        document.getElementById('uploadPanduForm')?.addEventListener('submit', function(e) {
             const fileInput = document.getElementById('csvFilePandu');
             const uploadBtn = document.getElementById('uploadPanduBtn');
             
@@ -797,7 +828,7 @@
         });
 
         // Handle tunda form submission with loading state
-        document.getElementById('uploadTundaForm').addEventListener('submit', function(e) {
+        document.getElementById('uploadTundaForm')?.addEventListener('submit', function(e) {
             const fileInput = document.getElementById('csvFileTunda');
             const uploadBtn = document.getElementById('uploadTundaBtn');
             
@@ -1005,6 +1036,134 @@
                 });
         }
         
+        // Toggle PNBP Table
+        let pnbpLoaded = false;
+        let pnbpPage = 1;
+        let pnbpSummary = null;
+
+        function togglePnbpTable() {
+            const container = document.getElementById('pnbpTableContainer');
+            const btn = document.getElementById('togglePnbpBtn');
+            const downloadBtn = document.getElementById('downloadPnbpBtn');
+
+            if (container.style.display === 'none') {
+                container.style.display = 'block';
+                btn.innerHTML = '<i class="bi bi-eye-slash"></i> Sembunyikan Data';
+                downloadBtn.style.display = 'inline-block';
+
+                if (!pnbpLoaded) {
+                    loadPnbpData(1);
+                }
+            } else {
+                container.style.display = 'none';
+                btn.innerHTML = '<i class="bi bi-eye"></i> Tampilkan Data';
+                downloadBtn.style.display = 'none';
+            }
+        }
+
+        function escapeHtml(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+        }
+
+        function formatRupiah(value) {
+            return Number(value || 0).toLocaleString('id-ID', { maximumFractionDigits: 0 });
+        }
+
+        function loadPnbpData(page) {
+            if (page < 1) return;
+
+            const loading = document.getElementById('pnbpLoading');
+            const tableWrapper = document.getElementById('pnbpTableWrapper');
+            const emptyState = document.getElementById('pnbpEmpty');
+            const emptyText = document.getElementById('pnbpEmptyText');
+            const tableBody = document.getElementById('pnbpTableBody');
+            const tableFoot = document.getElementById('pnbpTableFoot');
+
+            showGlobalLoading('Memuat data PNBP...');
+            loading.style.display = 'block';
+            tableWrapper.style.display = 'none';
+            emptyState.style.display = 'none';
+
+            const params = new URLSearchParams({
+                periode: <?php echo json_encode($selectedPeriode, 15, 512) ?>,
+                cabang: <?php echo json_encode($selectedBranch, 15, 512) ?>,
+                page: page,
+                with_summary: pnbpSummary ? 0 : 1
+            });
+
+            fetch(`<?php echo e(route('get.pnbp.data')); ?>?${params.toString()}`)
+                .then(response => {
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
+                    return response.json();
+                })
+                .then(data => {
+                    hideGlobalLoading();
+                    loading.style.display = 'none';
+
+                    if (data.summary) {
+                        pnbpSummary = data.summary;
+                    }
+
+                    if (!data.data || data.data.length === 0) {
+                        emptyText.textContent = 'Tidak ada data PNBP';
+                        emptyState.style.display = 'block';
+                        return;
+                    }
+
+                    pnbpPage = data.page;
+                    const offset = (data.page - 1) * data.per_page;
+                    tableBody.innerHTML = data.data.map((row, index) => `
+                        <tr>
+                            <td class="text-center">${offset + index + 1}</td>
+                            <td>${escapeHtml(row.VESSEL_NAME)}</td>
+                            <td>${escapeHtml(row.NO_PKK)}</td>
+                            <td>${escapeHtml(row.INVOICE)}</td>
+                            <td>${escapeHtml(row.PPKB_CODE)}</td>
+                            <td>${escapeHtml(row.BILLING)}</td>
+                            <td class="text-center">${escapeHtml(row.FLAG)}</td>
+                            <td class="text-end">${escapeHtml(row.GRT)}</td>
+                            <td class="text-end">${escapeHtml(row.LOA)}</td>
+                            <td>${escapeHtml(row.JENIS_PELAYANAN)}</td>
+                            <td class="text-end">${formatRupiah(row.REVENUE_PANDU)}</td>
+                            <td class="text-end">${formatRupiah(row.REVENUE_TUNDA)}</td>
+                            <td class="text-end">${formatRupiah(row.TOTAL)}</td>
+                            <td class="text-end">${formatRupiah(row.PNBP)}</td>
+                            <td>${escapeHtml(row.KETERANGAN)}</td>
+                            <td class="text-center">${escapeHtml(row.DELEGATION)}</td>
+                        </tr>
+                    `).join('');
+
+                    tableFoot.innerHTML = `
+                        <tr>
+                            <td colspan="10" class="text-center">TOTAL (${pnbpSummary.total.toLocaleString('id-ID')} invoice)</td>
+                            <td class="text-end">${formatRupiah(pnbpSummary.totals.REVENUE_PANDU)}</td>
+                            <td class="text-end">${formatRupiah(pnbpSummary.totals.REVENUE_TUNDA)}</td>
+                            <td class="text-end">${formatRupiah(pnbpSummary.totals.TOTAL)}</td>
+                            <td class="text-end">${formatRupiah(pnbpSummary.totals.PNBP)}</td>
+                            <td colspan="2"></td>
+                        </tr>
+                    `;
+
+                    const from = offset + 1;
+                    const to = offset + data.data.length;
+                    document.getElementById('pnbpInfo').textContent =
+                        `Menampilkan ${from.toLocaleString('id-ID')}–${to.toLocaleString('id-ID')} dari ${pnbpSummary.total.toLocaleString('id-ID')} invoice (halaman ${data.page} dari ${pnbpSummary.last_page})`;
+                    document.getElementById('pnbpPrevBtn').disabled = data.page <= 1;
+                    document.getElementById('pnbpNextBtn').disabled = data.page >= pnbpSummary.last_page;
+
+                    tableWrapper.style.display = 'block';
+                    tableWrapper.querySelector('.pnbp-grid').scrollTop = 0;
+                    pnbpLoaded = true;
+                })
+                .catch(error => {
+                    hideGlobalLoading();
+                    loading.style.display = 'none';
+                    emptyText.textContent = 'Gagal memuat data PNBP. Silakan coba lagi.';
+                    emptyState.style.display = 'block';
+                    console.error('Error loading PNBP data:', error);
+                });
+        }
+
         // Global Loading Functions
         function showGlobalLoading(message = 'Memproses data...') {
             const overlay = document.getElementById('globalLoading');
