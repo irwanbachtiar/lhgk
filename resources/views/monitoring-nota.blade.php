@@ -720,6 +720,7 @@
                                             <th>NO</th>
                                             <th>NAMA KAPAL</th>
                                             <th>NOMOR PKK</th>
+                                            <th>NOMOR PKK<br>INAPORTNET</th>
                                             <th>NOMOR INVOICE</th>
                                             <th>NOMOR PPKB</th>
                                             <th>NOMOR DPJK</th>
@@ -1184,6 +1185,7 @@
                             <td class="text-center">${offset + index + 1}</td>
                             <td>${escapeHtml(row.VESSEL_NAME)}</td>
                             <td>${escapeHtml(row.NO_PKK)}</td>
+                            <td>${escapeHtml(row.NO_PKK_INAPORTNET)}</td>
                             <td>${escapeHtml(row.INVOICE)}</td>
                             <td>${escapeHtml(row.PPKB_CODE)}</td>
                             <td>${escapeHtml(row.BILLING)}</td>
@@ -1202,7 +1204,7 @@
 
                     tableFoot.innerHTML = `
                         <tr>
-                            <td colspan="10" class="text-center">TOTAL (${pnbpSummary.total.toLocaleString('id-ID')} invoice)</td>
+                            <td colspan="11" class="text-center">TOTAL (${pnbpSummary.total.toLocaleString('id-ID')} invoice)</td>
                             <td class="text-end">${formatRupiah(pnbpSummary.totals.REVENUE_PANDU)}</td>
                             <td class="text-end">${formatRupiah(pnbpSummary.totals.REVENUE_TUNDA)}</td>
                             <td class="text-end">${formatRupiah(pnbpSummary.totals.TOTAL)}</td>

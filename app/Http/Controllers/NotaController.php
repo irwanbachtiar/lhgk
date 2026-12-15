@@ -1534,6 +1534,7 @@ class NotaController extends Controller
                     DB::raw('MAX(INVOICE_DATE) as INVOICE_DATE'),
                     DB::raw('MAX(VESSEL_NAME) as VESSEL_NAME'),
                     DB::raw('MAX(NO_PKK) as NO_PKK'),
+                    DB::raw('MAX(NO_PKK_INAPORTNET) as NO_PKK_INAPORTNET'),
                     DB::raw('MAX(PPKB_CODE) as PPKB_CODE'),
                     DB::raw('MAX(BILLING) as BILLING'),
                     DB::raw('MAX(FLAG) as FLAG'),
@@ -1572,6 +1573,7 @@ class NotaController extends Controller
                 $pick('INVOICE_DATE'),
                 $pick('VESSEL_NAME'),
                 $pick('NO_PKK'),
+                $pick('NO_PKK_INAPORTNET'),
                 $pick('PPKB_CODE'),
                 $pick('BILLING'),
                 $pick('FLAG'),
@@ -1613,6 +1615,7 @@ class NotaController extends Controller
         return [
             'VESSEL_NAME' => $row->VESSEL_NAME,
             'NO_PKK' => $row->NO_PKK,
+            'NO_PKK_INAPORTNET' => $row->NO_PKK_INAPORTNET,
             'INVOICE' => $row->INVOICE,
             'PPKB_CODE' => $row->PPKB_CODE,
             'BILLING' => $row->BILLING,
@@ -1698,7 +1701,7 @@ class NotaController extends Controller
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('PNBP');
 
-        $headers = ['NO', 'NAMA KAPAL', 'NOMOR PKK', 'NOMOR INVOICE', 'NOMOR PPKB', 'NOMOR DPJK',
+        $headers = ['NO', 'NAMA KAPAL', 'NOMOR PKK', "NOMOR PKK\nINAPORTNET", 'NOMOR INVOICE', 'NOMOR PPKB', 'NOMOR DPJK',
             "BENDERA\nKAPAL", 'GT', 'LOA', 'JENIS PELAYANAN', "REVENUE\nPEMANDUAN", "REVENUE\nPENUNDAAN",
             'TOTAL', "KONTRIBUSI PNBP\n(Rp)", 'KETERANGAN', 'DELEGATION'];
         $sheet->fromArray($headers, null, 'A1');
@@ -1709,30 +1712,30 @@ class NotaController extends Controller
             $d = $this->pnbpFormatRow($row);
             $sheet->setCellValue('A' . $r, $i + 1);
             // Kolom nomor ditulis sebagai teks agar tidak berubah jadi angka ilmiah
-            foreach (['B' => 'VESSEL_NAME', 'C' => 'NO_PKK', 'D' => 'INVOICE', 'E' => 'PPKB_CODE',
-                      'F' => 'BILLING', 'G' => 'FLAG', 'J' => 'JENIS_PELAYANAN', 'O' => 'KETERANGAN', 'P' => 'DELEGATION'] as $col => $key) {
+            foreach (['B' => 'VESSEL_NAME', 'C' => 'NO_PKK', 'D' => 'NO_PKK_INAPORTNET', 'E' => 'INVOICE', 'F' => 'PPKB_CODE',
+                      'G' => 'BILLING', 'H' => 'FLAG', 'K' => 'JENIS_PELAYANAN', 'P' => 'KETERANGAN', 'Q' => 'DELEGATION'] as $col => $key) {
                 $sheet->setCellValueExplicit($col . $r, (string) $d[$key], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             }
-            $sheet->setCellValue('H' . $r, is_numeric($d['GRT']) ? (float) $d['GRT'] : $d['GRT']);
-            $sheet->setCellValue('I' . $r, is_numeric($d['LOA']) ? (float) $d['LOA'] : $d['LOA']);
-            $sheet->setCellValue('K' . $r, $d['REVENUE_PANDU']);
-            $sheet->setCellValue('L' . $r, $d['REVENUE_TUNDA']);
-            $sheet->setCellValue('M' . $r, "=K{$r}+L{$r}");
-            $sheet->setCellValue('N' . $r, "=M{$r}*5%");
+            $sheet->setCellValue('I' . $r, is_numeric($d['GRT']) ? (float) $d['GRT'] : $d['GRT']);
+            $sheet->setCellValue('J' . $r, is_numeric($d['LOA']) ? (float) $d['LOA'] : $d['LOA']);
+            $sheet->setCellValue('L' . $r, $d['REVENUE_PANDU']);
+            $sheet->setCellValue('M' . $r, $d['REVENUE_TUNDA']);
+            $sheet->setCellValue('N' . $r, "=L{$r}+M{$r}");
+            $sheet->setCellValue('O' . $r, "=N{$r}*5%");
             $r++;
         }
         $lastRow = $r - 1;
 
         // Baris total
         $sheet->setCellValue('A' . $r, 'TOTAL');
-        $sheet->mergeCells("A{$r}:J{$r}");
-        foreach (['K', 'L', 'M', 'N'] as $col) {
+        $sheet->mergeCells("A{$r}:K{$r}");
+        foreach (['L', 'M', 'N', 'O'] as $col) {
             $sheet->setCellValue($col . $r, $lastRow >= 2 ? "=SUM({$col}2:{$col}{$lastRow})" : 0);
         }
-        $sheet->getStyle("A{$r}:P{$r}")->getFont()->setBold(true);
+        $sheet->getStyle("A{$r}:Q{$r}")->getFont()->setBold(true);
         $sheet->getStyle("A{$r}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        $sheet->getStyle('A1:P1')->applyFromArray([
+        $sheet->getStyle('A1:Q1')->applyFromArray([
             'font' => ['bold' => true],
             'alignment' => [
                 'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
@@ -1740,13 +1743,13 @@ class NotaController extends Controller
                 'wrapText' => true,
             ],
         ]);
-        $sheet->getStyle("A1:P{$r}")->getBorders()->getAllBorders()
+        $sheet->getStyle("A1:Q{$r}")->getBorders()->getAllBorders()
             ->setBorderStyle(\PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN);
-        $sheet->getStyle("K2:N{$r}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("L2:O{$r}")->getNumberFormat()->setFormatCode('#,##0');
         $sheet->getStyle("A2:A{$lastRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
 
-        $widths = ['A' => 6, 'B' => 28, 'C' => 18, 'D' => 26, 'E' => 16, 'F' => 18, 'G' => 14, 'H' => 10,
-                   'I' => 10, 'J' => 24, 'K' => 16, 'L' => 16, 'M' => 16, 'N' => 18, 'O' => 45, 'P' => 14];
+        $widths = ['A' => 6, 'B' => 28, 'C' => 18, 'D' => 22, 'E' => 26, 'F' => 16, 'G' => 18, 'H' => 14, 'I' => 10,
+                   'J' => 10, 'K' => 24, 'L' => 16, 'M' => 16, 'N' => 16, 'O' => 18, 'P' => 45, 'Q' => 14];
         foreach ($widths as $col => $w) {
             $sheet->getColumnDimension($col)->setWidth($w);
         }
