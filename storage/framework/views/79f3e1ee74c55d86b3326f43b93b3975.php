@@ -169,6 +169,30 @@
                             <i class="bi bi-geo-alt-fill"></i>
                             Menampilkan <strong><?php echo e(number_format($pointsCount)); ?> titik GPS</strong>
                             untuk <strong><?php echo e($selectedBranch); ?></strong> periode <strong><?php echo e($selectedPeriode); ?></strong>
+                            <?php if($needsSplit): ?>
+                                (Bagian <?php echo e($selectedBagian); ?>)
+                            <?php endif; ?>
+                            <?php if($needsSplit): ?>
+                                <div class="mt-2">
+                                    <small>
+                                        Data cabang ini cukup besar sehingga dipecah 2 agar peta tidak lambat dimuat.
+                                    </small>
+                                    <div class="btn-group btn-group-sm mt-1" role="group">
+                                        <a href="<?php echo e(route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '1'])); ?>"
+                                           class="btn <?php echo e($selectedBagian == '1' ? 'btn-primary' : 'btn-outline-primary'); ?>">
+                                            Bagian 1 (Tgl 1-10) &middot; <?php echo e(number_format($bagianCounts['1'])); ?> titik
+                                        </a>
+                                        <a href="<?php echo e(route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '2'])); ?>"
+                                           class="btn <?php echo e($selectedBagian == '2' ? 'btn-primary' : 'btn-outline-primary'); ?>">
+                                            Bagian 2 (Tgl 11-20) &middot; <?php echo e(number_format($bagianCounts['2'])); ?> titik
+                                        </a>
+                                        <a href="<?php echo e(route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '3'])); ?>"
+                                           class="btn <?php echo e($selectedBagian == '3' ? 'btn-primary' : 'btn-outline-primary'); ?>">
+                                            Bagian 3 (Tgl 21-akhir) &middot; <?php echo e(number_format($bagianCounts['3'])); ?> titik
+                                        </a>
+                                    </div>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     <?php endif; ?>
                     <div id="gpsMap"></div>

@@ -64,6 +64,15 @@ class GpsController extends Controller
         $searchTotalMatches = 0;
         $searchResultLimit = 500;
 
+        // Cabang dengan jumlah titik GPS sangat besar (mis. Samarinda bisa
+        // >10rb titik per periode) membuat halaman lambat karena semua titik
+        // di-inline sebagai JSON untuk peta. Di atas ambang ini, data dipecah
+        // 2 berdasarkan tanggal (1-15 vs 16-akhir bulan) agar tetap ringan.
+        $gpsSplitThreshold = 5000;
+        $needsSplit = false;
+        $selectedBagian = null;
+        $bagianCounts = ['1' => 0, '2' => 0, '3' => 0];
+
         // Search by No. Bukti Pandu: menampilkan HANYA titik yang cocok di peta,
         // lintas periode/cabang (tidak perlu pilih periode & cabang dulu).
         // Hasil dibatasi agar peta tidak kebanjiran marker jika kata kunci terlalu umum.
@@ -91,12 +100,37 @@ class GpsController extends Controller
             }
         } elseif ($selectedPeriode != 'all' && $selectedBranch != 'all') {
             try {
-                $rows = DB::table('tabel_gps')
-                    ->select('PPKB_CODE', 'NM_BRANCH', 'NM_KAPAL', 'PANDU_DARI', 'PANDU_KE', 'MULAI_PELAKSANAAN', 'ONBOARD', 'REALISAS_PILOT_VIA', 'NO_BKT_PANDU')
+                $baseQuery = DB::table('tabel_gps')
                     ->whereNotNull('ONBOARD')
                     ->where('ONBOARD', '!=', '')
                     ->whereRaw("$periodeExpr = ?", [$selectedPeriode])
-                    ->where('NM_BRANCH', $selectedBranch)
+                    ->where('NM_BRANCH', $selectedBranch);
+
+                $rawCount = (clone $baseQuery)->count();
+
+                $dayExpr = "DAY(STR_TO_DATE(INVOICE_DATE, '%d-%m-%Y %H:%i'))";
+                $bagianRanges = [
+                    '1' => "$dayExpr <= 10",
+                    '2' => "$dayExpr > 10 AND $dayExpr <= 20",
+                    '3' => "$dayExpr > 20",
+                ];
+
+                if ($rawCount > $gpsSplitThreshold) {
+                    $needsSplit = true;
+                    foreach ($bagianRanges as $key => $rangeSql) {
+                        $bagianCounts[$key] = (clone $baseQuery)->whereRaw($rangeSql)->count();
+                    }
+
+                    $selectedBagian = $request->get('bagian', '1');
+                    if (!array_key_exists($selectedBagian, $bagianRanges)) {
+                        $selectedBagian = '1';
+                    }
+
+                    $baseQuery->whereRaw($bagianRanges[$selectedBagian]);
+                }
+
+                $rows = $baseQuery
+                    ->select('PPKB_CODE', 'NM_BRANCH', 'NM_KAPAL', 'PANDU_DARI', 'PANDU_KE', 'MULAI_PELAKSANAAN', 'ONBOARD', 'REALISAS_PILOT_VIA', 'NO_BKT_PANDU')
                     ->get();
 
                 $points = $this->mapRowsToPoints($rows);
@@ -143,7 +177,7 @@ class GpsController extends Controller
             }
         }
 
-        return view('gps', compact('regionalGroups', 'periods', 'selectedPeriode', 'selectedBranch', 'points', 'pointsCount', 'showGrid', 'gridCount', 'gridData', 'searchBuktiPandu', 'searchTotalMatches', 'searchResultLimit'));
+        return view('gps', compact('regionalGroups', 'periods', 'selectedPeriode', 'selectedBranch', 'points', 'pointsCount', 'showGrid', 'gridCount', 'gridData', 'searchBuktiPandu', 'searchTotalMatches', 'searchResultLimit', 'needsSplit', 'selectedBagian', 'bagianCounts'));
     }
 
     private function mapRowsToPoints($rows, bool $withMeta = false)

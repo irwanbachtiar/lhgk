@@ -167,6 +167,30 @@
                             <i class="bi bi-geo-alt-fill"></i>
                             Menampilkan <strong>{{ number_format($pointsCount) }} titik GPS</strong>
                             untuk <strong>{{ $selectedBranch }}</strong> periode <strong>{{ $selectedPeriode }}</strong>
+                            @if($needsSplit)
+                                (Bagian {{ $selectedBagian }})
+                            @endif
+                            @if($needsSplit)
+                                <div class="mt-2">
+                                    <small>
+                                        Data cabang ini cukup besar sehingga dipecah 2 agar peta tidak lambat dimuat.
+                                    </small>
+                                    <div class="btn-group btn-group-sm mt-1" role="group">
+                                        <a href="{{ route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '1']) }}"
+                                           class="btn {{ $selectedBagian == '1' ? 'btn-primary' : 'btn-outline-primary' }}">
+                                            Bagian 1 (Tgl 1-10) &middot; {{ number_format($bagianCounts['1']) }} titik
+                                        </a>
+                                        <a href="{{ route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '2']) }}"
+                                           class="btn {{ $selectedBagian == '2' ? 'btn-primary' : 'btn-outline-primary' }}">
+                                            Bagian 2 (Tgl 11-20) &middot; {{ number_format($bagianCounts['2']) }} titik
+                                        </a>
+                                        <a href="{{ route('gps', ['periode' => $selectedPeriode, 'cabang' => $selectedBranch, 'bagian' => '3']) }}"
+                                           class="btn {{ $selectedBagian == '3' ? 'btn-primary' : 'btn-outline-primary' }}">
+                                            Bagian 3 (Tgl 21-akhir) &middot; {{ number_format($bagianCounts['3']) }} titik
+                                        </a>
+                                    </div>
+                                </div>
+                            @endif
                         </div>
                     @endif
                     <div id="gpsMap"></div>
